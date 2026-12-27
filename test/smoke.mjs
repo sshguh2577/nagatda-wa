@@ -118,6 +118,7 @@ async function main() {
 async function release() { // 서명한 설치 파일이 있으면 깔아서 켜 본다
   if (!existsSync('out-release.apk')) { say('서명한 파일 없음'); return; }
   if (process.env.QUICK) { await sleep(20000); adb('root'); await sleep(4000); adb('wait-for-device'); }
+  sh('settings put global hide_error_dialogs 1'); // 가상 폰의 다른 앱이 느려서 뜨는 창이 화면을 가리지 않게
   adb('uninstall', PKG); let r = ''; for (let i = 0; i < 20; i++) { if (sh('getprop sys.boot_completed') === '1' && /package:/.test(sh('pm path android'))) { r = adb('install', 'out-release.apk'); if (/Success/.test(r)) break; } await sleep(5000); } is(/Success/.test(r), '서명한 파일 설치', r); await sleep(5000); sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(6000); is(/^\d+$/.test(sh('pidof ' + PKG)), '서명한 앱이 뜸'); shot('20-release'); for (let i = 0; i < 3; i++) { sh('uiautomator dump /sdcard/u.xml'); const m = [...sh('cat /sdcard/u.xml').matchAll(/<node [^>]*>/g)].map(q => q[0]).find(n => /text="다음"/.test(n)); if (m) { const b = m.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number); sh('input tap ' + (b[0] + b[2] >> 1) + ' ' + (b[1] + b[3] >> 1)); break; } await sleep(3000); } await sleep(1500); sh('uiautomator dump /sdcard/u.xml'); is(/몸에 맞게 시작할게요/.test(sh('cat /sdcard/u.xml')), '서명한 앱에서 다음 화면으로 넘어감'); shot('21-release-next'); say(sh('dumpsys package ' + PKG + ' | grep -E "versionCode|versionName|DEBUGGABLE" | head -5'));
 }
 if (!process.env.QUICK) try { await main(); } catch (e) { bad++; say('멈춤', String(e && e.stack || e)); shot('99-stop'); }
