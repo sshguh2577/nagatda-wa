@@ -88,12 +88,13 @@
     save(); draw();
   }
   function sync() { stat = json(call('status'), stat) || {}; onSteps(json(call('stepDays'), {}) || {}); askHealth(); getWeather(); }
+  const lateNow = () => new Date(now()).getHours() < C.DSH;
 
   /* ---------- 표지판 ---------- */
   const row = (name, v, unit) => { const d = v <= 0.001; return '<div class="br' + (d ? ' done' : '') + '">' + (d ? I.check : I.up) + '<b>' + name + '</b><span class="v num">' + (d ? '도착' : typeof v === 'number' ? up1(v) + '<i>' + (unit || 'km') + '</i>' : v) + '</span></div>'; };
   function left(e, p, km) {
     const me = p.days.find(d => d.key === e.key), done = C.DONE[e.st];
-    return { att: done ? 0 : Math.max(0, e.need - e.o.ex - km), goal: Math.max(0, (me ? me.km : e.goal - e.o.ex) - km), tot: Math.max(0, e.total - (e.o.walk == null ? e.o.km : e.o.walk) - km), me: me };
+    return { att: done ? 0 : Math.max(0, e.need - e.o.ex - km), goal: Math.max(0, (me ? me.km : e.goal - e.o.ex) - km), tot: Math.max(0, e.total - Math.max(e.o.walk == null ? e.o.km : e.o.walk, km && db.cur ? (db.cur.walk0 || 0) + km : 0)), me: me };
   }
   function board(e, p, km, photo) {
     const L = left(e, p, km), rest = C.isRest(db, e.key);
@@ -120,6 +121,7 @@
   function fcNow() { const o = C.stagesOnly(wxDays()), s = stage(); if (s) o[nk] = s.st; return o; }
   function sentence(e, L, p) {
     const y = C.dayOf(db, C.addDays(nk, -1), nk).st, rest = C.isRest(db, nk);
+    if (e.st === 'before') return '출석은 내일부터 시작해요. 지금 나가서 채우면 오늘이 첫날이에요.';
     if (e.x && e.x.type === 'sick') return '오늘은 쉬는 날로 적어 뒀어요. 나아지면 다시 걸어요.';
     if (e.full) return '오늘 할 걸 다 했어요.';
     if (e.st === 'makeup') return '빠진 날 하나를 채웠어요.';
@@ -167,9 +169,10 @@
     if (!L.length) return '';
     return '<section class="sec"><h2>오늘의 길</h2><div class="road">' + L.map(x => '<div class="stop' + (x.ok ? ' ok' : x === at ? ' now' : '') + '"><div class="t">' + (x.time ? '<span class="num">' + x.time + '</span>' : '') + esc(x.t) + '</div>' + (x.x ? '<div class="x">' + esc(x.x) + '</div>' : '') + (x.act ? '<button class="btn sm' + (x.ok ? ' line' : '') + '" data-act="' + x.act + '" data-id="' + (x.id == null ? '' : x.id) + '">' + x.b + '</button>' : '') + '</div>').join('') + '</div></section>';
   }
+  const mealPlan = k => { const p = db.set.meals; return p ? (C.dow(k) === 0 || C.dow(k) === 6 ? p.we : p.wd) || {} : {}; };
   function mealsBox(k, wk) {
-    const m = (db.days[k] || {}).meals || {}, s = C.weekSum(db, wk, nk);
-    return '<section class="sec"><h2>식사 <small>이번 주 면이나 배달 ' + s.noodle + ' / ' + db.set.noodleMax + '번</small></h2><div class="meals">' + SLOTS.map(x => '<button class="meal' + (m[x[0]] ? ' on' + (m[x[0]] === 'noodle' ? ' n' : '') : '') + '" data-act="meal" data-s="' + x[0] + '"><span>' + x[1] + '</span><b>' + (m[x[0]] ? MEALS[m[x[0]]][0] : '적기') + '</b></button>').join('') + '</div></section>';
+    const m = (db.days[k] || {}).meals || {}, s = C.weekSum(db, wk, nk), pl = mealPlan(k), h = lateNow() ? 24 : new Date(now()).getHours(), due = SLOTS.filter((x, i) => pl[x[0]] && !m[x[0]] && h >= [7, 12, 18][i]);
+    return '<section class="sec"><h2>식사 <small>이번 주 면이나 배달 ' + s.noodle + ' / ' + db.set.noodleMax + '번</small></h2><div class="meals">' + SLOTS.map(x => '<button class="meal' + (m[x[0]] ? ' on' + (m[x[0]] === 'noodle' ? ' n' : '') : '') + '" data-act="meal" data-s="' + x[0] + '"><span>' + x[1] + '</span><b>' + (m[x[0]] ? MEALS[m[x[0]]][0] : '적기') + '</b>' + (!m[x[0]] && pl[x[0]] ? '<span>계획 ' + MEALS[pl[x[0]]][0] + '</span>' : '') + '</button>').join('') + '</div>' + (due.length ? '<button class="btn sm" style="width:100%;margin-top:8px" data-act="meal-plan">' + due.map(x => x[1]).join(', ') + ' 계획대로 먹었어요</button>' : '') + '</section>';
   }
   function diffText(s) {
     if (!s) return ['', ''];
@@ -179,7 +182,7 @@
   }
   function stepsBox(e) {
     const s = e.o.d.steps || {}, d = diffText(s);
-    const sh = !stat.hc ? '이 폰은 헬스 커넥트를 못 써요' : !stat.hcOk ? '아직 연결 안 함' : s.sh > 0 ? comma(s.sh) + '걸음' : '아직 안 넘어옴';
+    const sh = !stat.hc ? '이 폰은 헬스 커넥트를 못 써요' : !stat.hcOk ? '아직 연결 안 함' : s.sh > 0 ? comma(s.sh) + '걸음' : db.meta.hc && !db.meta.hc.ok && db.meta.hc.why === 'fail' ? '못 읽었어요' : '아직 안 넘어옴';
     return '<section class="sec"><h2>걸음 비교 <small>' + (e.o.walk != null ? '오늘 ' + C.km1(e.o.walk) + 'km' : '') + '</small></h2><div class="list"><div class="li"><div class="m"><b>이 앱</b></div><span class="val">' + (s.app > 0 ? comma(s.app) + '걸음' : '아직 없음') + '</span></div>' +
       '<button class="li" data-act="' + (stat.hc && !stat.hcOk ? 'hc' : 'hc-sync') + '"><div class="m"><b>삼성헬스</b>' + (stat.hcOk && !(s.sh > 0) ? '<span class="sub">삼성헬스를 한 번 열면 걸음이 넘어와요</span>' : d[0] ? '<span class="sub ' + d[1] + '">앱과 ' + d[0] + ' 차이</span>' : '') + '</div><span class="val">' + sh + '</span>' + I.next + '</button></div></section>';
   }
@@ -191,7 +194,7 @@
       ? '<button class="btn go" data-act="start" data-k="in">실내에서 걷기</button><button class="btn alt" data-act="start" data-k="out">그래도 밖으로</button>'
       : '<button class="btn go" data-act="start" data-k="out">' + (more ? '더 걷기' : '나가기') + '</button><button class="btn alt" data-act="start" data-k="in">실내에서</button>';
     bars(R.skyColor(sk, t), t !== 'night');
-    return '<div class="hero ' + t + '">' + R.scene(sk, t, whiteGround()) + '<div class="top"><span class="d">' + C.label(nk, true) + '</span><span class="s">' + (n > 1 ? n + '일 이어 가는 중' : esc((REGIONS[db.set.region] || {}).name || '')) + '</span></div>' +
+    return '<div class="hero ' + t + '">' + R.scene(sk, t, whiteGround()) + '<div class="top"><span class="d">' + C.label(nk, true) + '</span><span class="s">' + (lateNow() ? '새벽 4시에 날이 바뀌어요' : n > 1 ? n + '일 이어 가는 중' : esc((REGIONS[db.set.region] || {}).name || '')) + '</span></div>' +
       R.ball(mood, sk === 'rain' ? 'umbrella' : '') + '<div class="post">' + board(e, p, 0) + wxPlate() + '</div><div class="gobar">' + go + '</div></div>' +
       '<p class="say">' + esc(sentence(e, L, p)) + '</p>' + notes(e, L) + roadList(e) + mealsBox(nk, C.weekStart(nk)) + stepsBox(e) +
       '<section class="sec" style="padding-bottom:28px"><div class="list"><button class="li" data-act="other"><div class="m"><b>다른 운동 적기</b><span class="sub">자전거, 등산, 수영, 구기 운동</span></div>' + I.next + '</button><button class="li" data-act="sched"><div class="m"><b>일정 적기</b><span class="sub">하루 종일 밖에 있는 날, 여행, 아픈 날</span></div>' + I.next + '</button></div></section>';
@@ -264,7 +267,7 @@
   function setp() {
     const n = db.set.n, ok = (v, w) => li('req" data-w="' + w[0], w[1], w[2], v ? '켜짐' : '꺼짐', !v);
     return '<div class="head"><h1>설정</h1></div>' +
-      '<section class="sec"><h2>몸과 거리</h2><div class="list">' + li('body', '키와 몸무게', '어림값이면 돼요', db.me.h ? db.me.h + 'cm, ' + db.me.w + 'kg' : '안 적음') + li('dist', '하루 거리', '오늘 운동과 하루 총 걷기', C.km1(C.goalKm(db, nk)) + ' / ' + C.km1(C.totalKm(db, nk)) + 'km') + li('strday', '맨몸운동 하는 날', '', db.set.strDows.map(d => C.DOW[d]).join(', ')) + '</div></section>' +
+      '<section class="sec"><h2>몸과 거리</h2><div class="list">' + li('body', '키와 몸무게', '어림값이면 돼요', db.me.h ? db.me.h + 'cm, ' + db.me.w + 'kg' : '안 적음') + li('dist', '하루 거리', '오늘 운동과 하루 총 걷기', C.km1(C.goalKm(db, nk)) + ' / ' + C.km1(C.totalKm(db, nk)) + 'km') + li('strday', '맨몸운동 하는 날', '', db.set.strDows.map(d => C.DOW[d]).join(', ')) + li('mp-open', '식사 계획', '평일과 주말에 무엇을 먹을지', db.set.meals ? '정함' : '안 정함') + '</div></section>' +
       '<section class="sec"><h2>알림</h2><div class="list">' + ALN.map(x => '<div class="li"><button class="m" data-act="time" data-n="' + x[0] + '"><b>' + x[1] + '</b><span class="sub">' + two(n[x[0]].h) + ':' + two(n[x[0]].m) + '</span></button>' + sw(n[x[0]].on, 'al-sw', 'data-n="' + x[0] + '" aria-label="' + x[1] + '"') + '</div>').join('') +
       '<div class="li"><div class="m"><b>해 뜨기 전에도 부르기</b><span class="sub">꺼 두면 아침 알림은 해가 뜬 뒤에만 와요</span></div>' + sw(db.set.dawn, 'dawn', 'aria-label="해 뜨기 전에도 부르기"') + '</div>' + li('al-test', '알림 시험하기', '') + '</div></section>' +
       '<section class="sec"><h2>폰 권한</h2><div class="list">' + ok(stat.loc, ['loc', '위치', '걷는 동안 거리를 재요']) + ok(stat.step, ['step', '신체 활동', '걸음을 세요']) + ok(stat.notif, ['notif', '알림', '']) + ok(stat.battery, ['battery', '배터리 제한 없음', '켜 두면 화면을 꺼도 덜 끊겨요']) + li(stat.hc && !stat.hcOk ? 'hc' : 'hc-help', '삼성헬스', '헬스 커넥트로 걸음을 읽어요', !stat.hc ? '못 씀' : stat.hcOk ? '연결됨' : '연결 안 함', !stat.hcOk) + '</div></section>' +
@@ -312,7 +315,7 @@
     const mission = kind === 'in' ? '걷는 자리에서 손가락 ' + (1 + Math.floor(Math.random() * 5)) + '개를 펴고' : pick[Math.floor(Math.random() * pick.length)];
     const r = call('startWalk', JSON.stringify({ kind: kind, stride: C.stride(db.me), floor: kind === 'brk' ? 0 : L.att * 1000, goal: kind === 'brk' ? 0 : L.goal * 1000 }));
     if (r !== 'ok') { toast(r === 'loc' || r === 'step' ? '권한이 없어서 시작을 못 했어요' : '시작을 못 했어요. 앱을 껐다 켜 주세요'); return; }
-    db.cur = { id: id, kind: kind, key: C.keyOf(now()), t0: now(), mission: mission, photos: [], bad: 0, wx: s ? { st: s.st, why: s.why.slice(0, 2) } : null, why: o.why || '' };
+    db.cur = { id: id, kind: kind, key: C.keyOf(now()), t0: now(), mission: mission, photos: [], bad: 0, walk0: e.o.walk == null ? e.o.km : e.o.walk, wx: s ? { st: s.st, why: s.why.slice(0, 2) } : null, why: o.why || '' };
     save(); call('clock'); openWalk();
   }
   function openWalk() {
@@ -382,12 +385,12 @@
     if (r.cut) s.flags.push('cut'); if (r.auto) s.auto = 1;
     if (Math.abs(db.meta.clock || 0) > 10 * C.MIN) s.flags.push('clock');
     if (cur.kind === 'brk') s.ok = s.sec >= 240 && (s.km >= 0.2 || s.steps >= 300);
-    db.sessions.push(s); db.cur = null; C.learnStride(db); save(); closeWalk();
+    db.sessions.push(s); db.cur = null; if (s.kind !== 'brk' && s.key < db.start && s.km >= C.FLOOR_KM && s.photos.some(p => p.ok)) db.start = s.key; C.learnStride(db); save(); closeWalk();
     const e = C.dayOf(db, s.key, nk), dn = C.DONE[e.st];
-    if (s.kind === 'brk') { closeSheet(); toast(s.ok ? '5분 산책을 적었어요' : '짧아서 산책으로는 안 쳤어요'); sync(); return; }
+    if (s.kind === 'brk') { closeSheet(); toast(s.ok ? '5분 산책을 적었어요' : '짧아서 산책으로는 안 쳤어요'); call('sampleSteps'); sync(); return; }
     const got = dn && !before, bits = [mins(s.sec), comma(s.steps) + '걸음']; if (j.pace && s.km >= 0.3) bits.push('1km에 ' + mmss(j.pace));
     sheet((got ? '<div style="width:132px;margin:0 auto 6px">' + R.stamp(e.st, e.full, s.key).replace('class="stamp', 'style="max-width:none;width:100%" class="stamp') + '</div>' : '') + '<h2>' + C.km1(s.km) + 'km 다녀왔어요</h2><p>' + bits.join(', ') + '</p>' + (got ? '<p class="good">오늘 출석이에요.</p>' : !dn ? '<p>' + esc(sentence(e, left(e, C.plan(db, nk, fcNow()), 0))) + '</p>' : '') + s.flags.filter(f => C.FLAG[f]).map(f => '<p class="sub">' + flagText(f) + '</p>').join('') + (e.strNeed && !e.o.str && s.key === nk ? btns(B('str', '맨몸운동 하기', 'go'), B('shut', '나중에', 'line')) : btns(B('shut', '확인', 'go'))));
-    if (got) call('vibrate', 120); setTimeout(sync, 1200);
+    if (got) call('vibrate', 120); setTimeout(() => { call('sampleSteps'); sync(); }, 1200);
   }
   const flagText = f => ({ fast: '걸음에 비해 너무 멀리 가서 걸음만큼만 쳤어요.', weak: '위치가 자주 끊겨서 걸음으로 거리를 계산했어요.', nogps: '위치를 못 잡아서 걸음으로 거리를 계산했어요.', nostep: '걸음이 안 잡혀서 위치로만 쟀어요.', ride: '차처럼 빠른 구간은 뺐어요.', mock: '가짜 위치 앱이 켜져 있어서 거리를 안 쳤어요.', clock: '폰 시계가 실제 시각과 달라요.', cut: '중간에 끊긴 구간이 있어요.', sh: '삼성헬스 걸음과 많이 달라요.' }[f] || '');
 
@@ -421,6 +424,11 @@
     if (v === 'shake' && shakes >= 1 && !sure) { sheet('<h2>오늘 쉐이크가 ' + (shakes + 1) + '번째예요</h2><p>쉐이크만 두 끼면 모자랄 수 있어요. 밥 반 공기나 계란, 과일을 같이 먹었으면 밥으로 적어 주세요.</p>' + btns(B('meal-set', '쉐이크만 먹었어요', 'line', 'data-s="' + slot + '" data-v="shake" data-sure="1"'), B('meal-set', '같이 먹었어요', 'go', 'data-s="' + slot + '" data-v="rice"'))); return; }
     if (v) m[slot] = v; else delete m[slot];
     d.meals = m; save(); closeSheet(); draw();
+  }
+
+  function planSheet() {
+    const p = db.set.meals || { wd: {}, we: {} }, sel = (g, s) => '<label class="f" style="margin-top:8px">' + s[1] + '<select class="in" data-g="' + g + '" data-s="' + s[0] + '"><option value="">정하지 않음</option>' + Object.keys(MEALS).filter(k => k !== 'none').map(k => '<option value="' + k + '"' + ((p[g] || {})[s[0]] === k ? ' selected' : '') + '>' + MEALS[k][0] + '</option>').join('') + '</select></label>';
+    sheet('<h2>식사 계획</h2><p class="sub">적어 두면 오늘 화면에서 한 번에 적을 수 있어요. 쉐이크만 먹는 끼니는 하루 한 번이 좋아요.</p><div style="display:grid;grid-template-columns:1fr 1fr;gap:0 12px"><div><label class="f">평일</label>' + SLOTS.map(s => sel('wd', s)).join('') + '</div><div><label class="f">주말</label>' + SLOTS.map(s => sel('we', s)).join('') + '</div></div>' + btns(B('mp-save', '저장', 'go'), B('shut', '닫기', 'line')));
   }
 
   /* ---------- 다른 운동 ---------- */
@@ -597,7 +605,7 @@
   }
   function obRead() { const o = tmp.ob; if (o.i === 1) { o.h = numOf('h'); o.w = numOf('w'); o.p = numOf('p'); } }
   function obDone() {
-    const o = tmp.ob; db.me.h = o.h; db.me.w = o.w; db.str.push = C.pushStart(o.p); db.set.lv0 = o.hurt ? 0 : o.lv; db.start = nk; db.created = now(); db.weeks = {}; C.rollWeeks(db, nk);
+    const o = tmp.ob; db.me.h = o.h; db.me.w = o.w; db.str.push = C.pushStart(o.p); db.set.lv0 = o.hurt ? 0 : o.lv; const hr = new Date(now()).getHours(); db.start = hr >= C.DSH && hr < 18 ? nk : C.addDays(nk, 1); db.created = now(); db.weeks = {}; C.rollWeeks(db, nk);
     db.tests.push({ key: nk, push: o.p }); db.meta.on = true; tmp.ob = null; $('#page').hidden = true; $('#page').innerHTML = ''; save(); draw(true); sync();
   }
 
@@ -615,6 +623,7 @@
     'ext-yes': b => { db.sched.find(x => x.id === b.dataset.id).confirm = 'yes'; save(); draw(); toast('일정으로 적었어요'); },
     'ext-no': b => { db.sched.find(x => x.id === b.dataset.id).confirm = 'no'; save(); draw(); toast('솔직하게 답해 줘서 고마워요. 1km는 12분쯤이에요'); },
     meal: b => mealSheet(b.dataset.s), 'meal-set': b => mealSet(b.dataset.s, b.dataset.v, b.dataset.sure),
+    'meal-plan': () => { const d = day(nk), m = d.meals || (d.meals = {}), pl = mealPlan(nk), h = lateNow() ? 24 : new Date(now()).getHours(); SLOTS.forEach((x, i) => { if (pl[x[0]] && !m[x[0]] && h >= [7, 12, 18][i]) m[x[0]] = pl[x[0]]; }); save(); draw(); toast('계획대로 적었어요'); }, 'mp-open': planSheet, 'mp-save': () => { const p = { wd: {}, we: {} }; document.querySelectorAll('#sheet select').forEach(e => { if (e.value) p[e.dataset.g][e.dataset.s] = e.value; }); db.set.meals = p; save(); closeSheet(); draw(); toast('식사 계획을 저장했어요'); },
     other: () => { tmp.oth = null; otherSheet(); }, oth: b => { const o = tmp.oth, f = b.dataset.f; o[f] = f === 'eff' ? +b.dataset.v : b.dataset.v; if (f === 'act' && o.proof === 'sh') { o.proof = o.photo ? 'photo' : ''; o.t0 = null; } otherSheet(); },
     'oth-m': b => { tmp.oth.min = C.clamp(tmp.oth.min + +b.dataset.d, 5, 480); if (tmp.oth.proof === 'sh') { tmp.oth.proof = tmp.oth.photo ? 'photo' : ''; tmp.oth.t0 = null; } otherSheet(); },
     'oth-sh': () => { const h = hcFor(tmp.oth.act); Object.assign(tmp.oth, { min: h.min, proof: 'sh', t0: h.t0 }); otherSheet(); }, 'oth-save': otherSave, 'oth-shut': () => { if (tmp.oth && tmp.oth.photo) call('deletePhoto', tmp.oth.photo.name); tmp.oth = null; closeSheet(); },

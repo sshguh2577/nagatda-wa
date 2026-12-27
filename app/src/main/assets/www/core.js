@@ -41,7 +41,7 @@
       v: 1, created: now, start: k,
       me: { h: 0, w: 0, stride: 0 },
       set: {
-        restDow: 6, strDows: [1, 3, 5], dawn: false, region: 'mokpo', noodleMax: 1, breaks: 2,
+        restDow: 6, strDows: [1, 3, 5], meals: null, dawn: false, region: 'mokpo', noodleMax: 1, breaks: 2,
         n: { morning: { on: true, h: 7, m: 45 }, b1: { on: true, h: 12, m: 30 }, b2: { on: true, h: 15, m: 30 }, evening: { on: true, h: 17, m: 0 }, night: { on: true, h: 21, m: 0 }, thu: { on: true, h: 20, m: 0 }, fri: { on: true, h: 19, m: 0 } }
       },
       weeks: {}, days: {}, sessions: [], sched: [], str: { push: 0, squat: 0, plank: 0, ok: {}, ng: {}, log: [] }, tests: [], meta: {}

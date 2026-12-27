@@ -780,6 +780,12 @@ public class MainActivity extends Activity {
             return Steps.days(a);
         }
 
+        /** 지금 걸음 센서 값을 적고 'steps'로 하루 걸음을 다시 보낸다. */
+        @JavascriptInterface
+        public void sampleSteps() {
+            runOnUiThread(() -> Steps.sample(a, () -> js("steps", Steps.days(a))));
+        }
+
         @JavascriptInterface
         public void setAlarms(String json) {
             Reminders.set(a, json);

@@ -195,13 +195,13 @@ public class WalkService extends Service implements SensorEventListener, Locatio
             goalM = i.getDoubleExtra("goal", 0);
             t0 = System.currentTimeMillis();
             e0 = SystemClock.elapsedRealtime();
+            movedAt = t0;
         } else if (f != null && f.optBoolean("on")) {
             restore(f);
         } else {
             stopSelf();
             return START_NOT_STICKY;
         }
-        movedAt = System.currentTimeMillis();
         boot = bootTime();
         if (!goForeground()) {
             save();
@@ -247,6 +247,9 @@ public class WalkService extends Service implements SensorEventListener, Locatio
             lon0 = f.optDouble("lon0");
             hasFirst = true;
         }
+        // 너무 오래 끊겨 있었으면 마지막으로 적은 때까지만 친다
+        long now = System.currentTimeMillis(), last = t0 + f.optLong("sec") * 1000;
+        movedAt = now - last > AUTO_END_MS ? last : now;
         boolean same = Math.abs(f.optLong("boot") - bootTime()) < 60000;
         if (same && f.optDouble("base", -1) >= 0) {
             base = (float) f.optDouble("base");
