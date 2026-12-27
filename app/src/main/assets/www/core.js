@@ -320,7 +320,9 @@
       if (snow > 0.2) icon = 'snow'; else if (rain >= 1) icon = 'rain'; else if (code >= 2) icon = 'cloud';
       if (snow >= 5 || rain - snow >= 20 || hi <= -8 || wind >= 14 || hi >= 35 || has(FREEZE, code)) st = 'in';
       else if ((prob >= 50 && (snow > 0.2 || rain >= 1)) || hi <= -3 || wind >= 10 || hi >= 33) st = 'care';
-      out[k] = { st: st, icon: icon, hi: Math.round(num(D.temperature_2m_max && D.temperature_2m_max[i], 0)), lo: Math.round(num(D.temperature_2m_min && D.temperature_2m_min[i], 0)), rise: D.sunrise ? D.sunrise[i] : '', set: D.sunset ? D.sunset[i] : '' };
+      const why = st === 'in' ? (snow >= 5 ? '눈 많이' : rain - snow >= 20 ? '비 많이' : hi <= -8 ? '많이 추움' : wind >= 14 ? '바람 아주 셈' : hi >= 35 ? '많이 더움' : '어는 비')
+        : st === 'care' ? (prob >= 50 && snow > 0.2 ? '눈' : prob >= 50 && rain >= 1 ? '비' : hi <= -3 ? '추움' : wind >= 10 ? '바람 셈' : '더움') : '';
+      out[k] = { st: st, icon: icon, why: why, hi: Math.round(num(D.temperature_2m_max && D.temperature_2m_max[i], 0)), lo: Math.round(num(D.temperature_2m_min && D.temperature_2m_min[i], 0)), rise: D.sunrise ? D.sunrise[i] : '', set: D.sunset ? D.sunset[i] : '' };
     });
     return out;
   }
@@ -343,7 +345,8 @@
     const bad = [], warn = [], sim = similar(db, p, nowKey);
     if (sim.d <= DUP) bad.push(sim.key === nowKey ? '오늘 찍은 다른 사진과 거의 같아요' : label(sim.key) + ' 사진과 거의 같아요');
     else if (sim.d <= NEAR_DUP) warn.push(label(sim.key) + ' 사진과 비슷해요');
-    if (p.exif === 'off') bad.push('사진 속 날짜가 지금과 달라요');
+    if (p.exif === 'off') bad.push('사진 속 날짜가 오늘이 아니에요');
+    else if (p.exif === 'odd') warn.push('사진 속 시각이 지금과 달라요');
     if (p.sd != null && p.sd < 6) bad.push('너무 어둡거나 아무것도 안 보여요');
     if (ctx.kind === 'out') {
       if (ctx.from == null) warn.push('위치를 못 잡아서 거리는 확인 못 했어요');
@@ -397,7 +400,7 @@
         continue;
       }
       const two = prev && (prev.st === 'miss' || prev.st === 'pass' || prev.st === 'wait');
-      const sky = !wd ? '' : wd.st === 'in' ? ' 밖이 안 좋을 수 있어요. 실내로 바꿔도 돼요.' : wd.st === 'care' ? ' 길이 미끄러울 수 있으니 날씨를 먼저 보세요.' : '';
+      const sky = !wd ? '' : wd.st === 'in' ? ' 예보: ' + wd.why + '. 실내에서 걸어도 돼요.' : wd.st === 'care' ? ' 예보: ' + wd.why + '. 나가기 전에 날씨를 보세요.' : '';
       if (!done) {
         put('m', k, n.morning, two ? '어제 쉬었으니 오늘은 1km만 나가요' : '나갈 시간이에요', '오늘 운동은 ' + km1(goal) + 'km예요. ' + km1(e.need) + 'km를 넘기고 사진을 찍으면 출석이에요.' + sky, 'home', sun(wd, k, db));
         put('e', k, n.evening, '저녁에 나갈 기회가 남았어요', '오늘 ' + (k === nk && e.o.ex > 0 ? km1(e.o.ex) + 'km 걸었어요. ' : '') + km1(e.need) + 'km를 넘기면 출석이에요.', 'home');

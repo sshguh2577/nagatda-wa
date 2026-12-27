@@ -87,7 +87,7 @@ eq(N.stageNow(wx({ weather_code: 75 }), now).st, 'in', '큰 눈');
 eq(N.stageNow(wx({ weather_code: 61, precipitation: 0.5 }), now).st, 'care', '약한 비');
 eq(N.stageNow(wx({}, 0, 80), now).st, 'in', '미세먼지');
 const dd = N.stageDays({ daily: { time: ['2026-12-28', '2026-12-29', '2026-12-30'], weather_code: [1, 73, 63], temperature_2m_max: [6, 1, 8], temperature_2m_min: [-1, -4, 3], apparent_temperature_max: [2, -2, 5], precipitation_sum: [0, 6, 30], snowfall_sum: [0, 6, 0], precipitation_probability_max: [0, 90, 95], wind_speed_10m_max: [3, 5, 6], sunrise: ['2026-12-28T07:41', '', ''], sunset: ['', '', ''] } });
-eq(Object.keys(dd).map(k => dd[k].st + dd[k].icon), ['gosun', 'insnow', 'inrain'], '하루 예보');
+eq(Object.keys(dd).map(k => dd[k].st + dd[k].icon + dd[k].why), ['gosun', 'insnow눈 많이', 'inrain비 많이'], '하루 예보');
 
 // 사진
 eq(N.ham('ffff000000000000', 'fffe000000000001'), 2, '다른 칸 수');

@@ -52,8 +52,7 @@ final class Photos {
             if (when == null) when = ex.getAttribute(ExifInterface.TAG_DATETIME);
             if (when != null) {
                 Date d = new SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(when);
-                // 카메라를 연 때부터 지금까지 찍힌 사진이어야 한다 (앞뒤 2분은 봐준다)
-                if (d != null) exif = d.getTime() >= launchedAt - 120000 && d.getTime() <= now + 120000 ? "ok" : "off";
+                if (d != null) exif = when(d.getTime(), launchedAt, now);
             }
         } catch (Exception ignored) {
             // 날짜 정보가 없는 사진
@@ -88,6 +87,20 @@ final class Photos {
         o.put("h", big.getHeight());
         rawFile.delete();
         return o;
+    }
+
+    /**
+     * 사진 속 시각을 본다. 카메라를 연 때부터 지금까지면 ok(앞뒤 2분은 봐준다).
+     * 카메라마다 시간대를 다르게 적기도 해서, 시간대만큼 딱 떨어지게 어긋난 것도 ok로 친다. 하루 넘게 다르면 off, 그 밖에는 odd.
+     */
+    static String when(long t, long launchedAt, long now) {
+        final long slack = 120000, half = 30 * 60000L;
+        if (t >= launchedAt - slack && t <= now + slack) return "ok";
+        long d = t - now;
+        if (Math.abs(d) > 26 * 3600000L) return "off";
+        long r = Math.abs(d) % half;
+        long open = Math.max(0, now - launchedAt) + slack;
+        return Math.abs(d) <= 15 * 3600000L && (r <= open || half - r <= open) ? "ok" : "odd";
     }
 
     private static void write(Bitmap b, File f, int q) throws Exception {

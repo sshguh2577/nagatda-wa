@@ -37,9 +37,10 @@ const live = () => js('Android.walkState()').then(s => JSON.parse(s));
 // 목포 어딘가에서 북동쪽으로 초마다 v미터씩
 const M = 111320, LAT0 = 34.8100, LON0 = 126.3900; let gone = 0;
 const fix = () => { const k = gone / Math.SQRT2; adb('emu', 'geo', 'fix', (LON0 + k / (M * Math.cos(LAT0 * Math.PI / 180))).toFixed(7), (LAT0 + k / M).toFixed(7)); };
+const seed = (what, v) => sh('am broadcast -n ' + PKG + '/.DebugSeed --es what ' + what + ' --ef v ' + v);
 async function move(sec, v) { for (let i = 0; i < sec; i++) { const t = Date.now(); gone += v; fix(); await sleep(Math.max(0, 1000 - (Date.now() - t))); } }
 async function main() {
-  await sleep(15000); sh('cmd alarm set-timezone Asia/Seoul'); adb('root'); await sleep(5000); adb('wait-for-device'); sh('setprop persist.sys.timezone Asia/Seoul'); sh('settings put global window_animation_scale 0');
+  await sleep(15000); sh('cmd alarm set-timezone Asia/Seoul'); adb('root'); await sleep(5000); adb('wait-for-device'); sh('setprop persist.sys.timezone Asia/Seoul'); sh('settings put global auto_time 0'); say('시각 바꾸기', sh('date 122810002026.00')); sh('settings put global window_animation_scale 0');
   say('폰', sh('getprop ro.build.version.release'), sh('date'), sh('getprop persist.sys.locale'));
   const apk = 'app/build/outputs/apk/debug/app-debug.apk'; let r0 = '';
   for (let i = 0; i < 20; i++) { if (sh('getprop sys.boot_completed') === '1' && /package:/.test(sh('pm path android'))) { r0 = adb('install', '-r', apk); if (/Success/.test(r0)) break; } await sleep(5000); }
@@ -67,12 +68,12 @@ async function main() {
   { const o = JSON.parse(h || '{}'); is(o.ok, '헬스 커넥트 읽기'); is(o.days && o.days[y] && o.days[y].all === 3500, '어제 걸음 3500', o.days && o.days[y]); is(o.days && o.days[yy] && o.days[yy].all === 700, '새벽 2시 걸음은 그저께로', o.days && o.days[yy]); is((o.sessions || []).some(s => s.type === 'bike' && s.t1 - s.t0 === 2700000), '자전거 기록 읽기'); }
   // 걷기
   fix(); await sleep(2000); await js('__app.start("out",{sure:1})'); await sleep(1500); if (!await js('!document.querySelector("#walk").hidden')) { say('창', await js('document.querySelector("#sheet").textContent')); await tap('#sheet [data-act=start-nostep]'); await sleep(1500); }
-  is(await js('!document.querySelector("#walk").hidden'), '걷는 화면'); is((await live()).on, '재는 중', await live()); await move(8, 0); const g0 = gone; await move(70, 3.2); await move(4, 0); let w = await live(); say('70초 뒤', w, '실제', gone - g0);
-  is(Math.abs(w.dist - (gone - g0)) < (gone - g0) * 0.12 + 8, '거리 오차 12% 안', [w.dist, gone - g0]); is(w.from > 190, '출발지에서 떨어진 거리', w.from); shot('05-walk');
+  is(await js('!document.querySelector("#walk").hidden'), '걷는 화면'); is((await live()).on, '재는 중', await live()); seed('walk', 1000); await move(8, 0); const g0 = gone; await move(70, 3.2); seed('walk', 1000 + Math.round((gone - g0) * 1.42)); await move(4, 0); let w = await live(); say('70초 뒤', w, '실제', gone - g0);
+  is(Math.abs(w.dist - (gone - g0)) < (gone - g0) * 0.12 + 8, '거리 오차 12% 안', [w.dist, gone - g0]); is(w.from > 190, '출발지에서 떨어진 거리', w.from); is(w.steps === Math.round((gone - g0) * 1.42), '걸음 센서 값으로 센 걸음', w.steps); say('판정', await js('JSON.stringify(NCore.judge(JSON.parse(Android.walkState()),0.7))')); await sleep(1200); shot('05-walk');
   // 가만히 있기: 거리가 늘지 않아야 한다
   const still = w.dist; await move(20, 0); w = await live(); is(w.dist - still < 12, '서 있으면 안 늘어남', w.dist - still);
   // 다른 앱으로 나가도 계속 재는지
-  sh('input keyevent 3'); await sleep(1000); const g1 = gone, d1 = (await live()).dist; await move(40, 3.2); await move(3, 0); w = await live(); is(Math.abs(w.dist - d1 - (gone - g1)) < 25, '화면 밖에서도 잼', [w.dist - d1, gone - g1]);
+  sh('input keyevent 3'); await sleep(1000); const g1 = gone, d1 = (await live()).dist; await move(40, 3.2); seed('walk', 1000 + Math.round((gone - g0) * 1.42)); await move(3, 0); w = await live(); is(Math.abs(w.dist - d1 - (gone - g1)) < 25, '화면 밖에서도 잼', [w.dist - d1, gone - g1]);
   say('알림', sh("dumpsys notification --noredact | grep -A3 -i 'pkg=" + PKG + "' | head -20")); sh('cmd statusbar expand-notifications'); await sleep(1500); shot('06-notif'); sh('cmd statusbar collapse');
   say('서비스', sh('dumpsys activity services ' + PKG + ' | grep -i -E "foreground|types" | head -5'));
   sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(1500);
@@ -84,19 +85,26 @@ async function main() {
   for (let i = 0; i < 4; i++) { if (await press(/text="(NEXT|Next|다음|허용|ALLOW|While using the app|앱 사용 중에만 허용|Got it|확인|OK)"/)) { await sleep(1500); } else break; }
   if (!await press(/(shutter_button|content-desc="(Shutter|셔터|Take photo|사진 찍기))/)) sh('input keyevent 27'); await sleep(5000); shot('08-camera-shot'); if (!await press(/(done_button|content-desc="(Done|완료|확인))/)) sh('input keyevent 66'); await sleep(5000);
   say('사진 뒤', sh('dumpsys activity activities | grep -m1 -i ResumedActivity')); if (!/nagatda/.test(sh('dumpsys activity activities | grep -m1 -i ResumedActivity'))) { sh('input keyevent 4'); await sleep(1500); }
-  if (!await js('1').catch(() => 0)) await attach(); shot('09-photo'); { const d = await db(); say('사진', d.cur && d.cur.photos, await js('document.querySelector("#sheet").textContent')); is(d.cur && d.cur.photos.length === 1 && /^[0-9a-f]{16}$/.test(d.cur.photos[0].dh), '사진 받아서 지문 만듦'); } await tap('#sheet [data-act=shut]');
+  if (!await js('1').catch(() => 0)) await attach(); shot('09-photo'); { const d = await db(); say('사진', d.cur && d.cur.photos, await js('document.querySelector("#sheet").textContent')); is(d.cur && d.cur.photos.length === 1 && /^[0-9a-f]{16}$/.test(d.cur.photos[0].dh), '사진 받아서 지문 만듦'); seed('exif', 0); await sleep(800); const x = sh('logcat -d -s NagatdaSeed | grep exif | tail -1'); is(/exif ok ok odd off ok/.test(x), '사진 시각 판정', x); } await tap('#sheet [data-act=shut]');
   // 앱이 죽었을 때 이어 재기
-  const before = await live(); await sleep(11000); say('죽이기', sh('kill -9 $(pidof ' + PKG + ')')); await sleep(6000); say('다시', sh('pidof ' + PKG)); sh('am start -W -n ' + PKG + '/.MainActivity'); await attach(); await sleep(3000); w = await live(); is(w.on && !w.lost && w.dist >= before.dist - 30, '죽어도 이어짐', w); { const g = gone; await move(20, 3); w = await live(); say('이어서', w.dist, gone - g); } shot('10-resumed');
-  await tap('[data-act=end]'); await sleep(700); shot('11-end'); await tap('[data-act=end-now]'); await sleep(4000); shot('12-done'); { const d = await db(), s = d.sessions[0]; say('기록', s); is(!!s && !d.cur && s.flags.includes('cut'), '기록 저장'); is(!(await live()).on, '재기 끝'); is(!/lat0/.test(sh('run-as ' + PKG + ' cat files/walk.json files/walk-last.json')), '좌표 안 남음'); }
+  const before = await live(); await sleep(11000); say('죽이기', sh('kill -9 $(pidof ' + PKG + ')')); await sleep(6000); say('다시', sh('pidof ' + PKG)); sh('am start -W -n ' + PKG + '/.MainActivity'); await attach(); await sleep(3000); w = await live(); is(w.on && !w.lost && w.dist >= before.dist - 30, '죽어도 이어짐', w); { const g = gone; await move(20, 3); w = await live(); say('이어서', w.dist, gone - g); const v = 1000 + Math.round((gone - g0) * 1.42); seed('walk', v); await sleep(500); is((await live()).steps === v - 1000, '죽어 있던 동안의 걸음도 되찾음', [(await live()).steps, v - 1000]); } shot('10-resumed');
+  await tap('[data-act=end]'); await sleep(700); shot('11-end'); await tap('[data-act=end-now]'); await sleep(4000); shot('12-done'); { const d = await db(), s = d.sessions[0]; say('기록', s); is(!!s && !d.cur && s.flags.includes('cut') && s.photos.length === 1, '기록 저장'); is(s && s.flags.includes('clock'), '폰 시계가 다르면 적어 둠', s && s.flags); say('사진 파일', sh('run-as ' + PKG + ' ls -l files/photos')); is(!(await live()).on, '재기 끝'); is(!/lat0/.test(sh('run-as ' + PKG + ' cat files/walk.json files/walk-last.json')), '좌표 안 남음'); }
   is(!/WalkService/.test(sh('dumpsys activity services ' + PKG + ' | grep ServiceRecord')), '서비스 꺼짐');
-  // 알림: 40초 뒤 것 하나
-  await js('Android.setAlarms(JSON.stringify([{id:"t",at:Date.now()+40000,title:"나갈 시간이에요",text:"시험 알림",open:"home"}]))'); say('알람', sh('dumpsys alarm | grep -A2 "nagatda" | head -8')); sh('input keyevent 3'); await sleep(50000); const nt = sh("dumpsys notification --noredact | grep -E 'android.title|android.text' | head -20"); is(/나갈 시간이에요/.test(nt), '정한 시각에 알림', nt.slice(0, 300));
+  // 하루 걸음
+  seed('day', 5000); seed('day', 5600); await sleep(600); { const o = JSON.parse(await js('Android.stepDays()')); is(Object.values(o).some(x => x.n === 600), '하루 걸음 세기', o); }
+  // 실내 걷기: 걸음만으로
+  await tap('#sheet [data-act=shut]'); await js('__app.start("in",{why:"시험"})'); await sleep(1500); seed('walk', 7000); seed('walk', 7500); await sleep(1500); w = await live(); is(w.on && w.kind === 'in' && w.steps === 500, '실내 걷기', w); shot('12b-indoor'); say('실내 서비스', sh('dumpsys activity services ' + PKG + ' | grep -i "types="')); await tap('[data-act=end]'); await sleep(500); await tap('[data-act=end-now]'); await sleep(3500); { const d = await db(), s = d.sessions[1]; is(s && s.kind === 'in' && Math.abs(s.km - 0.35) < 0.02, '실내 기록', s); }
+  // 알림: 앱이 스스로 거는 것으로. 낮 산책 시각을 2분 뒤로 바꾼다
+  await tap('#sheet [data-act=shut]'); await js('(()=>{const t=new Date(Date.now()+125000);Object.assign(__app.db.set.n.b1,{on:true,h:t.getHours(),m:t.getMinutes()});__app.save()})()'); await sleep(1500); say('알람', sh('dumpsys alarm | grep -A3 "nagatda" | grep -E "tag|origWhen" | head -6')); sh('input keyevent 3'); let nt = ''; for (let i = 0; i < 14; i++) { await sleep(10000); nt = sh("dumpsys notification --noredact | grep -E 'android.title|android.text' | head -20"); if (/5분만 걷고/.test(nt)) break; } is(/5분만 걷고 올까요/.test(nt), '정한 시각에 알림', nt.slice(0, 200)); sh('cmd statusbar expand-notifications'); await sleep(1200); shot('12c-alarm'); sh('cmd statusbar collapse');
+  sh('am start -W -n ' + PKG + '/.MainActivity --es open brk'); await sleep(3000); is(await js('__app.live && __app.live.on && __app.live.kind==="brk"'), '알림을 누르면 5분 산책'); shot('12d-brk'); await tap('[data-act=end]'); await sleep(500); await tap('[data-act=end-now]'); await sleep(3000);
   sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(1500);
   // 화면 넘겨 보기
   await tap('#sheet [data-act=shut]'); for (const [t, n] of [['cal', '13-cal'], ['log', '14-log'], ['set', '15-set']]) { await tap('[data-tab=' + t + ']'); await sleep(900); shot(n); }
   await tap('[data-tab=log]'); await tap('[data-act=report]'); await until('!!document.querySelector("#sheet img")', 15); shot('16-report'); await tap('[data-act=rep-img]'); await sleep(3500); shot('17-share'); say('보내기', sh('dumpsys activity activities | grep -m1 -i ResumedActivity')); sh('input keyevent 4'); await sleep(1000);
   say('인터넷 시각', await js('new Promise(r=>{const o=window.__native;window.__native=(e,a)=>{if(e==="clock"){window.__native=o;r(a)}else o(e,a)};Android.clock()})'));
   say('새 버전', await js('new Promise(r=>{const o=window.__native;window.__native=(e,a)=>{if(e==="update"){window.__native=o;r(a)}else o(e,a)};Android.updateCheck()})'));
+  // 새 버전 받기: 시험판은 버전 1이라 dist에 있는 것이 더 새것이다
+  sh('appops set ' + PKG + ' REQUEST_INSTALL_PACKAGES allow'); const ud = await js('new Promise(r=>{const o=window.__native;window.__native=(e,a)=>{if(e==="update-done"){window.__native=o;r(a)}else o(e,a)};Android.updateGet();setTimeout(()=>r("늦음"),18000)})'); is(ud === 'installer', '새 버전 받아서 설치 화면 열기', ud); await sleep(3500); shot('18-update'); say('설치 화면', sh('dumpsys activity activities | grep -m1 -i ResumedActivity')); sh('input keyevent 4'); await sleep(1500); sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(1000);
   // 뒤로 가기
   await tap('#sheet [data-act=shut]'); sh('input keyevent 4'); await sleep(800); is(await js('document.querySelector(".tabs [aria-current]").dataset.tab') === 'home', '뒤로 가면 오늘 화면');
 }

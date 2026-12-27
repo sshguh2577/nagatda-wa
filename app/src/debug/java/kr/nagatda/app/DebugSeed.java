@@ -26,6 +26,21 @@ import java.util.List;
 public class DebugSeed extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
+        String what = i.getStringExtra("what");
+        if ("walk".equals(what)) { // 가상 폰에는 걸음 센서가 없어서 값을 대신 넣는다
+            WalkService s = WalkService.live;
+            if (s != null) s.step(i.getFloatExtra("v", 0));
+            return;
+        }
+        if ("day".equals(what)) {
+            Steps.add(c, i.getFloatExtra("v", 0), System.currentTimeMillis());
+            return;
+        }
+        if ("exif".equals(what)) {
+            long n = System.currentTimeMillis(), h = 3600000L;
+            Log.i("NagatdaSeed", "exif " + Photos.when(n - 5000, n - 9000, n) + " " + Photos.when(n - 9 * h - 4000, n - 9000, n) + " " + Photos.when(n - 40 * 60000L, n - 9000, n) + " " + Photos.when(n - 30 * h, n - 9000, n) + " " + Photos.when(n + 9 * h, n - 9000, n));
+            return;
+        }
         HealthConnectManager m = c.getSystemService(HealthConnectManager.class);
         LocalDate d = LocalDate.now().minusDays(1);
         List<Record> r = new ArrayList<>();

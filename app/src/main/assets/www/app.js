@@ -221,7 +221,7 @@
       const f = D[d.key], x = [];
       if (d.key === nk) x.push('오늘');
       if (d.rest) x.push(d.km > 0.04 ? '보충하는 날' : '쉬는 날');
-      if (d.st === 'in' && !d.rest) x.push('실내에서'); else if (d.st === 'care') x.push('길 조심');
+      if (f && f.why) x.push(f.why); if (d.st === 'in' && !d.rest) x.push('실내에서');
       if (d.add > 0.04 && !d.rest) x.push(C.km1(d.add) + 'km 더함');
       return '<div class="wk"><b>' + C.DOW[C.dow(d.key)] + ' ' + +d.key.slice(8) + '</b>' + (f ? I[f.icon] : '<span></span>') + '<span class="sub">' + (f ? f.lo + '~' + f.hi + '° ' : '') + x.join(', ') + '</span><span class="num">' + (d.km > 0.04 ? C.km1(d.km) + '<i>km</i>' : '') + '</span></div>';
     }).join('');
@@ -403,7 +403,7 @@
     // 아직 저장 안 한 사진(걷는 중)도 견줄 수 있게 잠깐 넣는다
     const probe = w && cur.photos.length ? Object.assign({}, db, { sessions: db.sessions.concat({ key: nk, photos: cur.photos.filter(q => q.ok) }) }) : db;
     const r = C.checkPhoto(probe, p, { kind: w ? (cur.kind === 'in' ? 'in' : 'out') : 'any', from: from }, nk);
-    const q = { name: p.name, sha: p.sha, dh: p.dh, t: p.t, ok: r.ok, sim: r.sim }; if (from != null) q.from = Math.round(from); if (p.exif === 'none') r.warn.push('사진에 날짜 정보가 없어요');
+    const q = { name: p.name, sha: p.sha, dh: p.dh, t: p.t, ok: r.ok, sim: r.sim }; if (p.exif !== 'ok') q.ex = p.exif; if (from != null) q.from = Math.round(from); if (p.exif === 'none') r.warn.push('사진에 날짜 정보가 없어요');
     if (!r.ok) { if (cur) cur.bad = (cur.bad || 0) + 1; save(); const img = call('photo', p.name, true); call('deletePhoto', p.name); sheet('<h2>다시 찍어 주세요</h2>' + r.bad.map(b => '<p class="bad">' + esc(b) + '</p>').join('') + (img ? '<img class="photo" alt="찍은 사진" src="' + img + '">' : '') + btns(B(x.t === 'walk' ? 'shoot' : x.t === 'ext' ? 'ext-photo' : 'oth-photo', I.cam + '다시 찍기', 'go'), B('shut', '나중에', 'line'))); return; }
     if (w) { cur.photos.push(q); save(); tmp.wh = ''; if (isOpen('#walk')) tick(); }
     else if (x.t === 'ext') { day(x.key || nk).extPhoto = q; save(); draw(); }

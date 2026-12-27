@@ -305,11 +305,15 @@ public class WalkService extends Service implements SensorEventListener, Locatio
     /* ---------- 걸음 ---------- */
     @Override
     public void onSensorChanged(SensorEvent e) {
+        step(e.values[0]);
+    }
+
+    /** v = 폰이 켜진 뒤부터의 총 걸음. 한 걸음씩만 알려 주는 센서면 부를 때마다 하나씩 센다. */
+    void step(float v) {
         int was = steps();
         if (useDetector) {
             det++;
         } else {
-            float v = e.values[0];
             if (base < 0) base = v;
             if (v < base) { // 폰이 다시 켜졌다
                 before = was;
