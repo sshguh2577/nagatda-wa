@@ -41,7 +41,9 @@ async function move(sec, v) { for (let i = 0; i < sec; i++) { const t = Date.now
 async function main() {
   sh('cmd alarm set-timezone Asia/Seoul'); adb('root'); await sleep(4000); adb('wait-for-device'); sh('setprop persist.sys.timezone Asia/Seoul'); sh('settings put global window_animation_scale 0');
   say('폰', sh('getprop ro.build.version.release'), sh('date'), sh('getprop persist.sys.locale'));
-  const apk = 'app/build/outputs/apk/debug/app-debug.apk'; say('설치', adb('install', '-r', apk));
+  const apk = 'app/build/outputs/apk/debug/app-debug.apk'; let r0 = '';
+  for (let i = 0; i < 20; i++) { if (sh('getprop sys.boot_completed') === '1' && /package:/.test(sh('pm path android'))) { r0 = adb('install', '-r', apk); if (/Success/.test(r0)) break; } await sleep(5000); }
+  if (!is(/Success/.test(r0), '설치', r0)) return;
   sh('logcat -c'); sh('am start -W -n ' + PKG + '/.MainActivity'); if (!await attach()) { is(false, '앱이 뜸'); return; }
   await sleep(1500); shot('01-first'); is(await js('!!document.querySelector(".onb")'), '처음 화면'); is(await js('document.fonts.load("800 30px Overpass").then(f=>f.length>0)'), '숫자 글꼴');
   say('상태', JSON.parse(await js('Android.status()')));
