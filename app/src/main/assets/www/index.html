@@ -1,1 +1,30 @@
-<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>나갔다와</title><p>만드는 중</p></html>
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>나갔다와</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <main id="view" tabindex="-1"></main>
+  <nav class="tabs" aria-label="메뉴">
+    <button data-act="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.500h16v8H4z"/><path d="M8.500 12.500V21M15.500 12.500V21" stroke-linecap="round"/></svg><span>오늘</span></button>
+    <button data-act="tab" data-tab="cal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.500h16"/><path d="M8 3.500V7M16 3.500V7M9 15l2.300 2.300L15.500 13" stroke-linecap="round"/></svg><span>출석</span></button>
+    <button data-act="tab" data-tab="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 20h16M7 16v-4M12 16V6M17 16V9"/></svg><span>기록</span></button>
+    <button data-act="tab" data-tab="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M17.500 7H20M4 17h3M11.500 17H20"/><circle cx="15" cy="7" r="2.300"/><circle cx="9" cy="17" r="2.300"/></svg><span>설정</span></button>
+  </nav>
+</div>
+<div id="walk" hidden></div>
+<div id="page" hidden></div>
+<div id="shade" hidden data-act="shade"></div>
+<div id="sheet" role="dialog" aria-modal="true" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="core.js"></script>
+<script src="art.js"></script>
+<script src="guide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
