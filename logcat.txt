@@ -1,0 +1,164 @@
+12-27 17:29:58.667   336   336 D nativeloader: InitDefaultPublicLibraries for_preload=0: libandroid.so:libaaudio.so:libamidi.so:libbinder_ndk.so:libc.so:libcamera2ndk.so:libclang_rt.hwasan-aarch64-android.so:libdl.so:libEGL.so:libGLESv1_CM.so:libGLESv2.so:libGLESv3.so:libjnigraphics.so:liblog.so:libmediandk.so:libm.so:libnativewindow.so:libOpenMAXAL.so:libOpenSLES.so:libRS.so:libstdc++.so:libsync.so:libvulkan.so:libwebviewchromium_plat_support.so:libz.so
+12-27 17:29:59.489   517   541 I SystemConfig: Reading permissions from /apex/com.android.healthfitness/etc/permissions/privapp_allowlist_com.google.android.healthconnect.controller.xml
+12-27 17:30:00.571   517   517 W PackageManager: Dropping cache of /apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080
+12-27 17:30:00.582   517   517 I PackageManager: /apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080 changed; collecting certs
+12-27 17:30:00.584   517   517 I ApexManager: Registering com.google.android.healthconnect.controller as apk-in-apex of com.android.healthfitness
+12-27 17:30:00.585   517   517 W PackageManager: Dropping cache of /apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080
+12-27 17:30:00.587   517   517 I PackageManager: /apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080 changed; collecting certs
+12-27 17:30:08.759   638   642 W ziparchive: Unable to open '/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080/HealthConnectBackupRestoreGoogle.dm': No such file or directory
+12-27 17:30:08.759   638   642 W ziparchive: Unable to open '/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080/HealthConnectBackupRestoreGoogle.dm': No such file or directory
+12-27 17:30:08.760   638   642 I artd    : Running dex2oat: /apex/com.android.art/bin/art_exec --drop-capabilities --keep-fds=7:8:9:10 -- /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080/HealthConnectBackupRestoreGoogle.apk --oat-fd=8 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.healthfitness@app@HealthConnectBackupRestoreGoogle@340818080@HealthConnectBackupRestoreGoogle.apk@classes.dex --output-vdex-fd=9 --swap-fd=10 --class-loader-context=PCL[] --classpath-dir=/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080 --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:34 --runtime-arg -Xms64m --runtime-arg -Xmx512m --comments=app-version-name:14-10541443,app-version-code:34,art-version:340818082
+12-27 17:30:08.760   638   642 I artd    : Opened FDs: 7:/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080/HealthConnectBackupRestoreGoogle.apk 8:/data/dalvik-cache/x86_64/apex@com.android.healthfitness@app@HealthConnectBackupRestoreGoogle@340818080@HealthConnectBackupRestoreGoogle.apk@classes.dex.aLIy8l.tmp 9:/data/dalvik-cache/x86_64/apex@com.android.healthfitness@app@HealthConnectBackupRestoreGoogle@340818080@HealthConnectBackupRestoreGoogle.apk@classes.vdex.30AZSZ.tmp 10:/data/dalvik-cache/x86_64/apex@com.android.healthfitness@app@HealthConnectBackupRestoreGoogle@340818080@HealthConnectBackupRestoreGoogle.apk@classes.dex.swap.NzFI7d.tmp 
+12-27 17:30:08.773   685   685 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080/HealthConnectBackupRestoreGoogle.apk --oat-fd=8 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.healthfitness@app@HealthConnectBackupRestoreGoogle@340818080@HealthConnectBackupRestoreGoogle.apk@classes.dex --output-vdex-fd=9 --swap-fd=10 --class-loader-context=PCL[] --classpath-dir=/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080 --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:34 --runtime-arg -Xms64m --runtime-arg -Xmx512m --comments=app-version-name:14-10541443,app-version-code:34,art-version:340818082
+12-27 17:30:08.773   685   685 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --output-vdex-fd=9 --class-loader-context=PCL[] --classpath-dir=/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080 --compiler-filter=verify --compilation-reason=first-boot --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --comments=app-version-name:14-10541443,app-version-code:34,art-version:340818082
+12-27 17:30:08.809   517   634 I ArtService: Dexopt result: [packageName = com.google.android.health.connect.backuprestore] DexContainerFileDexoptResult{dexContainerFile=/apex/com.android.healthfitness/app/HealthConnectBackupRestoreGoogle@340818080/HealthConnectBackupRestoreGoogle.apk, primaryAbi=true, abi=x86_64, actualCompilerFilter=verify, status=PERFORMED, dex2oatWallTimeMillis=52, dex2oatCpuTimeMillis=30, sizeBytes=24116, sizeBeforeBytes=0}
+12-27 17:30:10.200   638   642 W ziparchive: Unable to open '/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080/HealthConnectControllerGoogle.dm': No such file or directory
+12-27 17:30:10.200   638   642 W ziparchive: Unable to open '/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080/HealthConnectControllerGoogle.dm': No such file or directory
+12-27 17:30:10.202   638   642 I artd    : Running dex2oat: /apex/com.android.art/bin/art_exec --drop-capabilities --keep-fds=7:8:9:10:11:12:13 -- /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080/HealthConnectControllerGoogle.apk --oat-fd=8 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.healthfitness@priv-app@HealthConnectControllerGoogle@340818080@HealthConnectControllerGoogle.apk@classes.dex --output-vdex-fd=9 --swap-fd=10 --class-loader-context-fds=11:12:13 --class-loader-context=PCL[]{PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]#PCL[/system/framework/org.apache.http.legacy.jar]} --classpath-dir=/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080 --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:34 --runtime-arg -Xms64m --runtime-arg -Xmx512m --comments=app-version-name:14-10541443,app-version-code:34,art-version:340818082
+12-27 17:30:10.202   638   642 I artd    : Opened FDs: 7:/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080/HealthConnectControllerGoogle.apk 8:/data/dalvik-cache/x86_64/apex@com.android.healthfitness@priv-app@HealthConnectControllerGoogle@340818080@HealthConnectControllerGoogle.apk@classes.dex.lHWRu1.tmp 9:/data/dalvik-cache/x86_64/apex@com.android.healthfitness@priv-app@HealthConnectControllerGoogle@340818080@HealthConnectControllerGoogle.apk@classes.vdex.3EcJ9L.tmp 10:/data/dalvik-cache/x86_64/apex@com.android.healthfitness@priv-app@HealthConnectControllerGoogle@340818080@HealthConnectControllerGoogle.apk@classes.dex.swap.GYb4sK.tmp 11:/system/framework/org.apache.http.legacy.jar 12:/system_ext/framework/androidx.window.sidecar.jar 13:/system_ext/framework/androidx.window.extensions.jar 
+12-27 17:30:10.216   728   728 W dex2oat64: /apex/com.android.art/bin/dex2oat64 --zip-fd=7 --zip-location=/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080/HealthConnectControllerGoogle.apk --oat-fd=8 --oat-location=/data/dalvik-cache/x86_64/apex@com.android.healthfitness@priv-app@HealthConnectControllerGoogle@340818080@HealthConnectControllerGoogle.apk@classes.dex --output-vdex-fd=9 --swap-fd=10 --class-loader-context-fds=11:12:13 --class-loader-context=PCL[]{PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]#PCL[/system/framework/org.apache.http.legacy.jar]} --classpath-dir=/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080 --instruction-set=x86_64 --instruction-set-features=default --instruction-set-variant=x86_64 --compiler-filter=verify --compilation-reason=first-boot --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --runtime-arg -Xtarget-sdk-version:34 --runtime-arg -Xms64m --runtime-arg -Xmx512m --comments=app-version-name:14-10541443,app-version-code:34,art-version:340818082
+12-27 17:30:10.216   728   728 I dex2oat64: /apex/com.android.art/bin/dex2oat64 --output-vdex-fd=9 --class-loader-context-fds=11:12:13 --class-loader-context=PCL[]{PCL[/system_ext/framework/androidx.window.extensions.jar]#PCL[/system_ext/framework/androidx.window.sidecar.jar]#PCL[/system/framework/org.apache.http.legacy.jar]} --classpath-dir=/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080 --compiler-filter=verify --compilation-reason=first-boot --compact-dex-level=none --max-image-block-size=524288 --resolve-startup-const-strings=true --generate-mini-debug-info --comments=app-version-name:14-10541443,app-version-code:34,art-version:340818082
+12-27 17:30:10.432   517   634 I ArtService: Dexopt result: [packageName = com.google.android.healthconnect.controller] DexContainerFileDexoptResult{dexContainerFile=/apex/com.android.healthfitness/priv-app/HealthConnectControllerGoogle@340818080/HealthConnectControllerGoogle.apk, primaryAbi=true, abi=x86_64, actualCompilerFilter=verify, status=PERFORMED, dex2oatWallTimeMillis=235, dex2oatCpuTimeMillis=210, sizeBytes=120792, sizeBeforeBytes=0}
+12-27 17:30:11.552   517   517 D SystemServerTiming: HealthConnectManagerService
+12-27 17:30:11.553   517   517 I SystemServiceManager: Starting com.android.server.healthconnect.HealthConnectManagerService
+12-27 17:30:11.557   517   517 E HealthConnectResContext: Attempted to fetch resources before Health Connect resources APK is loaded!
+12-27 17:30:11.557   517   517 E HealthConnectResContext: java.lang.IllegalStateException
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.healthconnect.migration.notification.HealthConnectResourcesContext.resolvePackageInfo(HealthConnectResourcesContext.java:129)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.healthconnect.migration.notification.HealthConnectResourcesContext.initialisePackageNames(HealthConnectResourcesContext.java:87)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.healthconnect.migration.notification.HealthConnectResourcesContext.<init>(HealthConnectResourcesContext.java:83)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.healthconnect.migration.notification.HealthConnectResourcesContext.<init>(HealthConnectResourcesContext.java:70)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.healthconnect.migration.notification.MigrationNotificationFactory.<init>(MigrationNotificationFactory.java:107)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.healthconnect.migration.notification.MigrationNotificationSender.<init>(MigrationNotificationSender.java:60)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.healthconnect.HealthConnectManagerService.<init>(HealthConnectManagerService.java:105)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at java.lang.reflect.Constructor.newInstance0(Native Method)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at java.lang.reflect.Constructor.newInstance(Constructor.java:343)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.SystemServiceManager.startService(SystemServiceManager.java:218)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.SystemServiceManager.startService(SystemServiceManager.java:142)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.SystemServer.startOtherServices(SystemServer.java:2864)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.SystemServer.run(SystemServer.java:942)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.server.SystemServer.main(SystemServer.java:664)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at java.lang.reflect.Method.invoke(Native Method)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:552)
+12-27 17:30:11.557   517   517 E HealthConnectResContext: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:949)
+12-27 17:30:11.563   517   517 V SystemServerTiming: HealthConnectManagerService took to complete: 10ms
+12-27 17:30:11.566   517   586 D SystemServerTimingAsync: InitThreadPoolExec:Update app-ops uidState in case package com.google.android.healthconnect.controller changed
+12-27 17:30:11.566   517   586 D SystemServerInitThreadPool: Started executing Update app-ops uidState in case package com.google.android.healthconnect.controller changed
+12-27 17:30:11.566   517   586 D SystemServerInitThreadPool: Finished executing Update app-ops uidState in case package com.google.android.healthconnect.controller changed
+12-27 17:30:11.566   517   586 V SystemServerTimingAsync: InitThreadPoolExec:Update app-ops uidState in case package com.google.android.healthconnect.controller changed took to complete: 0ms
+12-27 17:30:12.153   517   517 D SystemServerTiming: OnBootPhase_550_com.android.server.healthconnect.HealthConnectManagerService
+12-27 17:30:12.153   517   517 V SystemServerTiming: OnBootPhase_550_com.android.server.healthconnect.HealthConnectManagerService took to complete: 0ms
+12-27 17:30:12.327   517   517 D SystemServerTiming: OnBootPhase_600_com.android.server.healthconnect.HealthConnectManagerService
+12-27 17:30:12.327   517   517 V SystemServerTiming: OnBootPhase_600_com.android.server.healthconnect.HealthConnectManagerService took to complete: 0ms
+12-27 17:30:12.471   931   931 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-27 17:30:12.645   517   517 V StorageManagerService: Package com.google.android.healthconnect.controller does not have legacy storage
+12-27 17:30:12.662   517   517 D SystemServerTimingAsync: ssm.onStartUser-0_com.android.server.healthconnect.HealthConnectManagerService
+12-27 17:30:12.662   517   517 V SystemServerTimingAsync: ssm.onStartUser-0_com.android.server.healthconnect.HealthConnectManagerService took to complete: 0ms
+12-27 17:30:12.938   517   517 W GrantTimeSerializer: /data/system_ce/0/healthconnect/health-permissions-first-grant-times.xml not found
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.941   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:12.942   517   517 W HealthConnectPackageInfoUtils: Can't extract requested permissions from the package info.
+12-27 17:30:15.497   517   537 D ActivityManagerTiming: OnBootPhase_1000_com.android.server.healthconnect.HealthConnectManagerService
+12-27 17:30:15.497   517   537 V ActivityManagerTiming: OnBootPhase_1000_com.android.server.healthconnect.HealthConnectManagerService took to complete: 0ms
+12-27 17:30:15.976   517   544 D SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.healthconnect.HealthConnectManagerService
+12-27 17:30:15.976   517   544 V SystemServerTimingAsync: ssm.onUnlockingUser-0_com.android.server.healthconnect.HealthConnectManagerService took to complete: 0ms
+12-27 17:30:21.186   517   815 I ActivityManager: Background started FGS: Allowed [callingPackage: com.google.android.apps.wellbeing; callingUid: 10119; uidState: BFGS; uidBFSL: [BFSL]; intent: Intent { cmp=com.google.android.apps.wellbeing/com.google.apps.tiktok.concurrent.InternalForegroundService (has extras) }; code:BACKGROUND_ACTIVITY_PERMISSION; tempAllowListReason:<b84e2b8 android.intent.action.LOCKED_BOOT_COMPLETED/u0,reasonCode:LOCKED_BOOT_COMPLETED,duration:20000,callingUid:1000>; targetSdkVersion:33; callerTargetSdkVersion:33; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-27 17:30:22.857   517   545 I ActivityManager: Start proc 2699:com.google.android.webview:webview_service/u0a134 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}

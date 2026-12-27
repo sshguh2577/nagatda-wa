@@ -1,0 +1,11 @@
+앱이 꺼진 까닭들 
+맞음 앱 충돌 없음 
+맞음 서명한 파일 설치 Performing Streamed Install
+Success
+맞음 서명한 앱이 뜸 
+가상 폰의 다른 앱 창을 닫음 
+맞음 서명한 앱에서 다음 화면으로 넘어감 
+versionCode=12 minSdk=26 targetSdk=34
+    versionName=1.0.12
+틀림 0
+20-release.png 21-release-next.png crash.txt logcat.txt sign.txt smoke.txt

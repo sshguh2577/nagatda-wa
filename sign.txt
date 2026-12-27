@@ -1,0 +1,18 @@
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v3.2 scheme (APK Signature Scheme v3.2): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+V2 Signer: certificate DN: CN=nagatda-wa
+V2 Signer: certificate SHA-256 digest: 1d9098612540d2807e4c937c00bdb5a7e78b33a73aa2854bae0c6b29bcc23923
+V2 Signer: certificate SHA-1 digest: 433d573fa08ba8e8f9eb881f1cbaa5059b0af838
+V2 Signer: certificate MD5 digest: 3b8e7fb9eb3e120f3c4ce9a9180a5d27
+V2 Signer: key algorithm: EC
+V2 Signer: key size (bits): 256
+V2 Signer: public key SHA-256 digest: 99ac7b096563b38928777ebf24c127f2d937945835e4a9abec2ed066ebf9e7e7
+V2 Signer: public key SHA-1 digest: 99fcb07cbfe76ae9b5bd7099e88deb5dc57be9b7
+V2 Signer: public key MD5 digest: 63c4a098f72303bd0b3715c0d93efb96
