@@ -1,0 +1,94 @@
+name: build-apk
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # 저장소 비밀 값. 없으면 서명 안 된 설치 파일만 나온다
+      SIGN_KEY: ${{ secrets.SIGN_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Rules test
+        run: node test/core.test.js
+
+      - name: Key
+        run: |
+          if [ -n "$SIGN_KEY" ]; then
+            printf '%s' "$SIGN_KEY" | tr -d ' \r\n' | base64 -d > app/release.p12
+          fi
+
+      - name: Build
+        id: build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+
+      # 결과(성공 여부, 로그, 설치 파일)를 ci-out 브랜치에 올려서 확인할 수 있게 한다
+      - name: Publish result
+        if: always()
+        run: |
+          rm -f app/release.p12
+          mkdir -p out
+          cp build.log out/build.log || echo "no log" > out/build.log
+          echo "${{ steps.build.outcome }}" > out/status.txt
+          echo "${{ github.sha }}" > out/sha.txt
+          echo "${{ github.run_number }}" > out/run.txt
+          cp app/build/outputs/apk/release/*.apk out/ || true
+          cd out
+          git init -q
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -q -b ci-out
+          git add -A
+          git commit -q -m "build ${{ github.run_number }}: ${{ steps.build.outcome }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-out
+
+      # 서명까지 된 경우에만 앱이 받아 갈 곳(dist 브랜치)에 올린다
+      - name: Publish update
+        if: steps.build.outcome == 'success' && env.SIGN_KEY != ''
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/nagatda-wa.apk
+          node -e '
+            const fs=require("fs"),c=require("crypto"),b=fs.readFileSync("dist/nagatda-wa.apk"),n=+process.argv[1];
+            fs.writeFileSync("dist/latest.json",JSON.stringify({code:n,name:"1.0."+n,note:fs.readFileSync("NOTE.txt","utf8").trim(),sha256:c.createHash("sha256").update(b).digest("hex")}));
+          ' "${{ github.run_number }}"
+          cd dist
+          git init -q
+          git config user.name "ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout -q -b dist
+          git add -A
+          git commit -q -m "1.0.${{ github.run_number }}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" dist
+
+      - name: Fail if build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1

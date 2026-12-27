@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+}
+
+// GitHub 자동 빌드 번호를 버전으로 쓴다. 번호가 늘어야 폰에서 업데이트로 설치된다.
+def runNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1') as Integer
+// 서명 키는 저장소에 올리지 않는다. 저장소 비밀 값(SIGN_KEY)이 있으면 빌드 때만 잠깐 파일로 풀어 쓴다.
+def keyFile = file('release.p12')
+
+android {
+    namespace 'kr.nagatda.app'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'kr.nagatda.app'
+        minSdk 26
+        targetSdk 34
+        versionCode runNumber
+        versionName "1.0.${runNumber}"
+    }
+
+    signingConfigs {
+        if (keyFile.exists()) {
+            release {
+                storeFile keyFile
+                storePassword 'nagatda'
+                keyAlias 'nagatda'
+                keyPassword 'nagatda'
+                storeType 'pkcs12'
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keyFile.exists()) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
