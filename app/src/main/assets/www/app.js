@@ -112,8 +112,8 @@
   function wxPlate() {
     const w = wxNow(), s = stage(); if (!w || !s) return '<div class="aux">날씨를 아직 못 받았어요</div>';
     const c = w.current, t = Math.round(c.temperature_2m) + '°', f = Math.round(c.apparent_temperature);
-    const txt = s.st === 'go' ? SKY_KO[sky()] + ' ' + t + ', 나가기 좋아요' : s.why.slice(0, 2).join('. ') + (/체감/.test(s.why.join('')) ? '' : ' (' + t + ', 체감 ' + f + '°)');
-    return '<div class="aux">' + (s.st === 'in' ? I.stop : s.st === 'care' ? I.care : '') + '<span>' + esc(txt) + '</span></div>';
+    const ic = s.st === 'in' ? I.stop : s.st === 'care' ? I.care : '', sm = '<small>지금 ' + t + ', 체감 ' + f + '°</small>';
+    return '<div class="aux">' + ic + '<span>' + (s.st === 'go' ? '나가기 좋아요' : s.why.slice(0, 2).map(esc).join('<br>')) + sm + '</span></div>';
   }
 
   /* ---------- 오늘 ---------- */
@@ -240,7 +240,7 @@
     const wk = C.addDays(C.weekStart(nk), 7 * wkOff), s = C.weekSum(db, wk, nk), top = Math.max(3, ...s.w.days.map(e => Math.max(e.goal, e.o.ex))) * 1.14;
     const bar = s.w.days.map(e => {
       const g = !C.isRest(db, e.key) && e.key >= db.start && !e.x, h1 = e.o.km / top * 100, h2 = e.o.oth / top * 100;
-      return '<div class="bar">' + (g ? '<span class="g" style="bottom:' + (e.goal / top * 100) + '%"></span>' : '') + (e.o.ex > 0.04 ? '<em style="bottom:' + Math.min(90, h1 + h2 + 1) + '%">' + C.km1(e.o.ex) + '</em>' : '') + (h2 > 0 ? '<i class="o" style="height:' + h2 + '%"></i>' : '') + '<i style="height:' + h1 + '%"></i></div>';
+      return '<div class="bar">' + (g ? '<span class="g" style="bottom:' + (e.goal / top * 100) + '%"></span>' : '') + (e.o.ex > 0.04 ? (h1 + h2 > 16 ? '<em style="bottom:calc(' + (h1 + h2) + '% - 19px)' + (h2 > 0 ? ';color:#1B2023' : '') + '">' : '<em class="up" style="bottom:calc(' + (h1 + h2) + '% + 3px)">') + C.km1(e.o.ex) + '</em>' : '') + (h2 > 0 ? '<i class="o" style="height:' + h2 + '%"></i>' : '') + '<i style="height:' + h1 + '%"></i></div>';
     }).join('');
     const kc = db.me.w > 30 ? C.kcal(s.w.days.reduce((a, e) => a + e.o.km, 0), s.runKm, db.me.w) : 0, m = {};
     s.w.days.forEach(e => { const x = e.o.d.meals || {}; Object.keys(x).forEach(k => { m[x[k]] = (m[x[k]] || 0) + 1; }); });
@@ -350,7 +350,7 @@
     if (tmp.wh !== key) {
       tmp.wh = key;
       const t = tod(), white = whiteGround(), night = t === 'night';
-      W.innerHTML = '<div class="wtop" style="background:' + (cur.kind === 'in' ? 'var(--soft)' : R.skyColor(sky(), t)) + '"><svg class="rd" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0,40H400V200H0Z" fill="' + (cur.kind === 'in' ? '#C9B79A' : white ? (night ? '#8E9DB5' : '#F4F7F8') : night ? '#2C3A3A' : '#A9B99B') + '"/><path d="M172,40H228L390,200H10Z" fill="' + (cur.kind === 'in' ? '#B79F7C' : '#3B4247') + '"/><path class="dash" d="M200,40V200" stroke="#F7B500" stroke-width="7" stroke-dasharray="22 18"/></svg><div class="post" id="w-s"></div>' + R.ball('walk', '') + '</div>' +
+      W.innerHTML = '<div class="wtop" style="background:' + (cur.kind === 'in' ? 'var(--soft)' : R.skyColor(sky(), t)) + '">' + R.far(sky(), t, white, cur.kind === 'in') + '<svg class="rd" viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true"><path d="M0,40H400V200H0Z" fill="' + (cur.kind === 'in' ? '#C9B79A' : white ? (night ? '#8E9DB5' : '#F4F7F8') : night ? '#2C3A3A' : '#A9B99B') + '"/><path d="M172,40H228L390,200H10Z" fill="' + (cur.kind === 'in' ? '#B79F7C' : '#3B4247') + '"/><path class="dash" d="M200,40V200" stroke="#F7B500" stroke-width="7" stroke-dasharray="22 18"/></svg><div class="post" id="w-s"></div>' + R.ball('walk', '') + '</div>' +
         '<div class="wbot"><div class="w3"><div><b id="w-k"></b><span>km</span></div><div><b id="w-t"></b><span>시간</span></div><div><b id="w-n"></b><span>걸음</span></div></div><div class="gps" id="w-g"></div>' + miss + '<button class="btn end" data-act="end">다녀왔어요</button><button class="btn min" data-act="walk-min">다른 화면 보기</button></div>';
     }
     W.classList.toggle('still', !moving);
@@ -640,7 +640,7 @@
     g: b => { const x = NGuide[b.dataset.g]; page(x.title, x.html, 'g'); },
     'ob-next': () => { obRead(); const o = tmp.ob; if (o.i === 1 && o.hurt == null) { toast('마지막 질문에 답해 주세요'); return; } if (o.i === 4) { obDone(); return; } if (o.i === 1 && o.hurt) o.lv = 1; o.i++; stat = json(call('status'), stat) || {}; onboard(); }, 'ob-back': () => { obRead(); tmp.ob.i--; onboard(); }, 'ob-h': b => { obRead(); tmp.ob.hurt = b.dataset.v === '1'; const y = $('#page').scrollTop; onboard(); $('#page').scrollTop = y; }, 'ob-lv': b => { tmp.ob.lv = +b.dataset.v; onboard(); }
   };
-  document.addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return; const f = ACT[b.dataset.act]; if (f) { ev.preventDefault(); f(b); } });
+  document.addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return; $('#toast').classList.remove('on'); const f = ACT[b.dataset.act]; if (f) { ev.preventDefault(); f(b); } });
   document.addEventListener('change', ev => { if (tmp.sc && ev.target.type === 'date') { schedRead(); schedSheet(); } });
 
   /* ---------- 폰이 알려 주는 일 ---------- */

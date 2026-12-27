@@ -1,0 +1,108 @@
+// 가상 폰에서 앱을 실제로 돌려 본다 (check.yml이 부른다). 결과는 out/ 에 남긴다
+import { execFileSync, spawnSync } from 'node:child_process';
+import { writeFileSync, mkdirSync, existsSync, readdirSync } from 'node:fs';
+mkdirSync('out', { recursive: true });
+const PKG = 'kr.nagatda.app', log = [], sleep = ms => new Promise(r => setTimeout(r, ms));
+const say = (...a) => { const s = a.map(x => (typeof x === 'string' ? x : JSON.stringify(x))).join(' '); console.log(s); log.push(s); writeFileSync('out/smoke.txt', log.join('\n')); };
+const adb = (...a) => { const r = spawnSync('adb', a, { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 120000 }); return ((r.stdout || '') + (r.stderr || '')).trim(); };
+const sh = s => adb('shell', s);
+let bad = 0; const is = (c, m, x) => { say((c ? '맞음 ' : '틀림 ') + m, x === undefined ? '' : x); if (!c) bad++; return c; };
+const shot = n => { try { writeFileSync('out/' + n + '.png', execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); } catch (e) { say('그림 못 찍음', n); } };
+let ws = null, seq = 0, wait = new Map();
+async function attach() {
+  for (let i = 0; i < 40; i++) {
+    const pid = sh('pidof ' + PKG).split(/\s+/)[0];
+    if (/^\d+$/.test(pid)) {
+      adb('forward', 'tcp:9333', 'localabstract:webview_devtools_remote_' + pid);
+      try {
+        const l = await (await fetch('http://127.0.0.1:9333/json')).json(), t = l.find(x => /index\.html/.test(x.url));
+        if (t) {
+          ws = new WebSocket(t.webSocketDebuggerUrl); wait = new Map();
+          await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+          ws.onmessage = m => { const o = JSON.parse(m.data); if (o.id && wait.has(o.id)) { wait.get(o.id)(o); wait.delete(o.id); } };
+          for (let j = 0; j < 40; j++) { if (await js('!!window.__app')) return true; await sleep(500); }
+        }
+      } catch (e) { /* 아직 안 떴다 */ }
+    }
+    await sleep(1000);
+  }
+  say('화면에 못 붙음'); return false;
+}
+const cdp = (method, params) => new Promise((ok, no) => { const id = ++seq; wait.set(id, ok); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (wait.has(id)) { wait.delete(id); no(new Error('cdp ' + method)); } }, 20000); });
+async function js(e) { const r = await cdp('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (r.result && r.result.exceptionDetails) say('JS 오류', r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description); return r.result && r.result.result ? r.result.result.value : undefined; }
+const tap = s => js('(()=>{const e=document.querySelector(' + JSON.stringify(s) + ');if(!e)return false;e.click();return true})()');
+const until = async (e, n = 20) => { for (let i = 0; i < n; i++) { const v = await js(e); if (v) return v; await sleep(1000); } return false; };
+const db = () => js('JSON.stringify(__app.db)').then(s => JSON.parse(s));
+const live = () => js('Android.walkState()').then(s => JSON.parse(s));
+// 목포 어딘가에서 북동쪽으로 초마다 v미터씩
+const M = 111320, LAT0 = 34.8100, LON0 = 126.3900; let gone = 0;
+const fix = () => { const k = gone / Math.SQRT2; adb('emu', 'geo', 'fix', (LON0 + k / (M * Math.cos(LAT0 * Math.PI / 180))).toFixed(7), (LAT0 + k / M).toFixed(7)); };
+async function move(sec, v) { for (let i = 0; i < sec; i++) { const t = Date.now(); gone += v; fix(); await sleep(Math.max(0, 1000 - (Date.now() - t))); } }
+async function main() {
+  sh('cmd alarm set-timezone Asia/Seoul'); adb('root'); await sleep(4000); adb('wait-for-device'); sh('setprop persist.sys.timezone Asia/Seoul'); sh('settings put global window_animation_scale 0');
+  say('폰', sh('getprop ro.build.version.release'), sh('date'), sh('getprop persist.sys.locale'));
+  const apk = 'app/build/outputs/apk/debug/app-debug.apk'; say('설치', adb('install', '-r', apk));
+  sh('logcat -c'); sh('am start -W -n ' + PKG + '/.MainActivity'); if (!await attach()) { is(false, '앱이 뜸'); return; }
+  await sleep(1500); shot('01-first'); is(await js('!!document.querySelector(".onb")'), '처음 화면'); is(await js('document.fonts.load("800 30px Overpass").then(f=>f.length>0)'), '숫자 글꼴');
+  say('상태', JSON.parse(await js('Android.status()')));
+  await tap('[data-act=ob-next]'); await tap('[data-act=ob-h][data-v="0"]'); await tap('[data-act=ob-next]'); await tap('[data-act=ob-next]'); await tap('.li[data-w=loc]'); await sleep(2500); shot('02-perm-loc'); sh('input keyevent 4'); await sleep(800);
+  for (const p of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACTIVITY_RECOGNITION', 'POST_NOTIFICATIONS']) { const r = sh('pm grant ' + PKG + ' android.permission.' + p); if (r) say(p, r); }
+  await sleep(800); if (!ws || ws.readyState !== 1) await attach();
+  // 권한을 adb로 주면 앱이 다시 시작될 수 있다
+  if (!await js('!!document.querySelector(".onb .li[data-w=loc]")').catch(() => false)) { sh('am start -W -n ' + PKG + '/.MainActivity'); await attach(); for (const s of ['[data-act=ob-next]', '[data-act=ob-h][data-v="0"]', '[data-act=ob-next]', '[data-act=ob-next]']) await tap(s); }
+  await tap('[data-act=ob-next]'); await sleep(500); await tap('.btn[data-w=hc]'); await sleep(4000); shot('03-perm-health'); say('헬스 권한 화면', sh('dumpsys activity activities | grep -m3 -i ResumedActivity')); sh('input keyevent 4'); await sleep(1200);
+  for (const p of ['READ_STEPS', 'READ_EXERCISE', 'WRITE_STEPS', 'WRITE_EXERCISE']) { const r = sh('pm grant ' + PKG + ' android.permission.health.' + p); if (r) say(p, r.slice(0, 200)); }
+  await sleep(1000); sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(1000); if (!ws || ws.readyState !== 1 || !await js('1').catch(() => 0)) await attach();
+  if (await js('!__app.db.meta.on')) { for (let i = 0; i < 6 && await js('!__app.db.meta.on'); i++) { await tap('[data-act=ob-h][data-v="0"]'); await tap('[data-act=ob-next]'); await sleep(300); } }
+  is(await js('__app.db.meta.on===true'), '처음 설정 끝'); say('상태', JSON.parse(await js('Android.status()')));
+  is(await until('!!__app.db.meta.wx', 30), '날씨 받음'); say('날씨', await js('JSON.stringify([__app.db.meta.wx&&__app.db.meta.wx.data.current, __app.db.meta.wx&&__app.db.meta.wx.data.pm25, NCore.stageNow(__app.db.meta.wx.data,Date.now()), Object.values(NCore.stageDays(__app.db.meta.wx.data)).map(d=>d.icon+d.st+d.lo+"~"+d.hi)])'));
+  await sleep(1500); shot('04-home');
+  // 헬스 커넥트: 새벽 4시로 하루를 나누는지
+  say('넣기', sh('am broadcast -n ' + PKG + '/.DebugSeed')); await sleep(4000); say(sh('logcat -d -s NagatdaSeed'));
+  const y = new Date(Date.now() + 9 * 3600e3 - 86400e3).toISOString().slice(0, 10), yy = new Date(Date.now() + 9 * 3600e3 - 2 * 86400e3).toISOString().slice(0, 10);
+  const h = await js('new Promise(r=>{const o=window.__native;window.__native=(e,a)=>{if(e==="health"){window.__native=o;r(a)}else o(e,a)};Android.health(JSON.stringify({from:"' + yy + '",windows:[[Date.now()-864e5,Date.now()]]}))})'); say('헬스 결과', h);
+  { const o = JSON.parse(h || '{}'); is(o.ok, '헬스 커넥트 읽기'); is(o.days && o.days[y] && o.days[y].all === 3500, '어제 걸음 3500', o.days && o.days[y]); is(o.days && o.days[yy] && o.days[yy].all === 700, '새벽 2시 걸음은 그저께로', o.days && o.days[yy]); is((o.sessions || []).some(s => s.type === 'bike' && s.t1 - s.t0 === 2700000), '자전거 기록 읽기'); }
+  // 걷기
+  fix(); await sleep(2000); await js('__app.start("out",{sure:1})'); await sleep(1500); if (!await js('!document.querySelector("#walk").hidden')) { say('창', await js('document.querySelector("#sheet").textContent')); await tap('#sheet [data-act=start-nostep]'); await sleep(1500); }
+  is(await js('!document.querySelector("#walk").hidden'), '걷는 화면'); is((await live()).on, '재는 중', await live()); await move(8, 0); const g0 = gone; await move(70, 3.2); await move(4, 0); let w = await live(); say('70초 뒤', w, '실제', gone - g0);
+  is(Math.abs(w.dist - (gone - g0)) < (gone - g0) * 0.12 + 8, '거리 오차 12% 안', [w.dist, gone - g0]); is(w.from > 190, '출발지에서 떨어진 거리', w.from); shot('05-walk');
+  // 가만히 있기: 거리가 늘지 않아야 한다
+  const still = w.dist; await move(20, 0); w = await live(); is(w.dist - still < 12, '서 있으면 안 늘어남', w.dist - still);
+  // 다른 앱으로 나가도 계속 재는지
+  sh('input keyevent 3'); await sleep(1000); const g1 = gone, d1 = (await live()).dist; await move(40, 3.2); await move(3, 0); w = await live(); is(Math.abs(w.dist - d1 - (gone - g1)) < 25, '화면 밖에서도 잼', [w.dist - d1, gone - g1]);
+  say('알림', sh("dumpsys notification --noredact | grep -A3 -i 'pkg=" + PKG + "' | head -20")); sh('cmd statusbar expand-notifications'); await sleep(1500); shot('06-notif'); sh('cmd statusbar collapse');
+  say('서비스', sh('dumpsys activity services ' + PKG + ' | grep -i -E "foreground|types" | head -5'));
+  sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(1500);
+  // 빠른 구간(차): 거리에 안 들어가야 한다
+  { const a = (await live()).dist; await move(12, 14); await move(2, 0); w = await live(); is(w.dist - a < 40 && w.fast > 80, '차 구간은 뺌', [w.dist - a, w.fast]); }
+  // 사진
+  await js('document.querySelector("[data-act=shoot]").click()'); await sleep(6000); shot('07-camera'); say('카메라', sh('dumpsys activity activities | grep -m2 -i ResumedActivity'));
+  const press = async re => { sh('uiautomator dump /sdcard/u.xml'); const x = sh('cat /sdcard/u.xml'), m = [...x.matchAll(/<node [^>]*>/g)].map(q => q[0]).find(n => re.test(n)); if (!m) return false; const b = m.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/).slice(1).map(Number); sh('input tap ' + (b[0] + b[2] >> 1) + ' ' + (b[1] + b[3] >> 1)); return true; };
+  for (let i = 0; i < 4; i++) { if (await press(/text="(NEXT|Next|다음|허용|ALLOW|While using the app|앱 사용 중에만 허용|Got it|확인|OK)"/)) { await sleep(1500); } else break; }
+  if (!await press(/(shutter_button|content-desc="(Shutter|셔터|Take photo|사진 찍기))/)) sh('input keyevent 27'); await sleep(5000); shot('08-camera-shot'); if (!await press(/(done_button|content-desc="(Done|완료|확인))/)) sh('input keyevent 66'); await sleep(5000);
+  say('사진 뒤', sh('dumpsys activity activities | grep -m1 -i ResumedActivity')); if (!/nagatda/.test(sh('dumpsys activity activities | grep -m1 -i ResumedActivity'))) { sh('input keyevent 4'); await sleep(1500); }
+  if (!await js('1').catch(() => 0)) await attach(); shot('09-photo'); { const d = await db(); say('사진', d.cur && d.cur.photos, await js('document.querySelector("#sheet").textContent')); is(d.cur && d.cur.photos.length === 1 && /^[0-9a-f]{16}$/.test(d.cur.photos[0].dh), '사진 받아서 지문 만듦'); } await tap('#sheet [data-act=shut]');
+  // 앱이 죽었을 때 이어 재기
+  const before = await live(); await sleep(11000); say('죽이기', sh('kill -9 $(pidof ' + PKG + ')')); await sleep(6000); say('다시', sh('pidof ' + PKG)); sh('am start -W -n ' + PKG + '/.MainActivity'); await attach(); await sleep(3000); w = await live(); is(w.on && !w.lost && w.dist >= before.dist - 30, '죽어도 이어짐', w); { const g = gone; await move(20, 3); w = await live(); say('이어서', w.dist, gone - g); } shot('10-resumed');
+  await tap('[data-act=end]'); await sleep(700); shot('11-end'); await tap('[data-act=end-now]'); await sleep(4000); shot('12-done'); { const d = await db(), s = d.sessions[0]; say('기록', s); is(!!s && !d.cur && s.flags.includes('cut'), '기록 저장'); is(!(await live()).on, '재기 끝'); is(!/lat0/.test(sh('run-as ' + PKG + ' cat files/walk.json files/walk-last.json')), '좌표 안 남음'); }
+  is(!/WalkService/.test(sh('dumpsys activity services ' + PKG + ' | grep ServiceRecord')), '서비스 꺼짐');
+  // 알림: 40초 뒤 것 하나
+  await js('Android.setAlarms(JSON.stringify([{id:"t",at:Date.now()+40000,title:"나갈 시간이에요",text:"시험 알림",open:"home"}]))'); say('알람', sh('dumpsys alarm | grep -A2 "nagatda" | head -8')); sh('input keyevent 3'); await sleep(50000); const nt = sh("dumpsys notification --noredact | grep -E 'android.title|android.text' | head -20"); is(/나갈 시간이에요/.test(nt), '정한 시각에 알림', nt.slice(0, 300));
+  sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(1500);
+  // 화면 넘겨 보기
+  await tap('#sheet [data-act=shut]'); for (const [t, n] of [['cal', '13-cal'], ['log', '14-log'], ['set', '15-set']]) { await tap('[data-tab=' + t + ']'); await sleep(900); shot(n); }
+  await tap('[data-tab=log]'); await tap('[data-act=report]'); await until('!!document.querySelector("#sheet img")', 15); shot('16-report'); await tap('[data-act=rep-img]'); await sleep(3500); shot('17-share'); say('보내기', sh('dumpsys activity activities | grep -m1 -i ResumedActivity')); sh('input keyevent 4'); await sleep(1000);
+  say('인터넷 시각', await js('new Promise(r=>{const o=window.__native;window.__native=(e,a)=>{if(e==="clock"){window.__native=o;r(a)}else o(e,a)};Android.clock()})'));
+  say('새 버전', await js('new Promise(r=>{const o=window.__native;window.__native=(e,a)=>{if(e==="update"){window.__native=o;r(a)}else o(e,a)};Android.updateCheck()})'));
+  // 뒤로 가기
+  await tap('#sheet [data-act=shut]'); sh('input keyevent 4'); await sleep(800); is(await js('document.querySelector(".tabs [aria-current]").dataset.tab') === 'home', '뒤로 가면 오늘 화면');
+}
+async function release() { // 서명한 설치 파일이 있으면 깔아서 켜 본다
+  if (!existsSync('out-release.apk')) { say('서명한 파일 없음'); return; }
+  adb('uninstall', PKG); const r = adb('install', 'out-release.apk'); is(/Success/.test(r), '서명한 파일 설치', r); sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(6000); is(/^\d+$/.test(sh('pidof ' + PKG)), '서명한 앱이 뜸'); shot('20-release'); say(sh('dumpsys package ' + PKG + ' | grep -E "versionCode|versionName|DEBUGGABLE" | head -5'));
+}
+try { await main(); } catch (e) { bad++; say('멈춤', String(e && e.stack || e)); shot('99-stop'); }
+writeFileSync('out/logcat.txt', sh('logcat -d -t 4000').split('\n').filter(l => /nagatda|AndroidRuntime|FATAL|chromium|ForegroundService|HealthConnect/i.test(l)).join('\n').slice(-400000));
+is(!/FATAL EXCEPTION[\s\S]{0,400}nagatda/.test(sh('logcat -d -b crash')), '앱 충돌 없음'); writeFileSync('out/crash.txt', sh('logcat -d -b crash'));
+try { await release(); } catch (e) { bad++; say('멈춤2', String(e)); }
+say('틀림 ' + bad); say(readdirSync('out').join(' ')); process.exit(bad ? 1 : 0);

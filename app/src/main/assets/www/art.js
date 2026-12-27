@@ -42,6 +42,14 @@
     return s + drops(sky, tod) + '</svg>';
   }
 
+  // 걷는 화면에서 멀리 보이는 것. 실내면 창문이 있는 벽
+  function far(sky, tod, white, indoor) {
+    if (indoor) return '<svg class="far" viewBox="0 0 412 190" aria-hidden="true"><rect x="146" y="22" width="120" height="104" rx="4" fill="' + skyColor(sky, tod) + '" stroke="#97A3A9" stroke-width="7"/><path d="M206,22V126M146,74H266" stroke="#97A3A9" stroke-width="5"/><path d="M0,176H412" stroke="#97A3A9" stroke-width="7" opacity=".6"/></svg>';
+    const n = tod === 'night';
+    return '<svg class="far" viewBox="0 0 412 104" aria-hidden="true"><path d="M0,96 L0,70 L26,52 L44,60 L66,26 L80,34 L98,2 L110,14 L122,4 L138,26 L154,22 L176,56 L214,70 L262,84 L300,96Z" fill="' + HILL[tod] + '"/>' + (white ? '<path d="M66,26 L80,34 L98,2 L110,14 L122,4 L138,26 L128,22 L120,30 L110,26 L100,34 L90,32 L78,44Z" fill="#fff" opacity="' + (n ? .35 : .9) + '"/>' : '') +
+      '<rect y="86" width="412" height="20" fill="' + SEA[tod] + '"/><g stroke="' + (n ? '#5B6E92' : '#5F7884') + '" fill="none" stroke-width="2.400"><path d="M250,90H412" stroke-width="3"/><path d="M302,92L308,34L314,92M372,92L378,34L384,92" stroke-width="3"/><path d="M308,40L262,89M308,47L276,89M308,54L290,89M308,40L354,89M308,47L340,89M308,54L326,89M378,40L332,89M378,47L346,89M378,54L360,89M378,40L412,78M378,47L408,89M378,54L394,89" stroke-width="1"/></g></svg>';
+  }
+
   // 공: 모자, 목도리, 장화. mood = stand walk done sleep, extra = umbrella
   function ball(mood, extra) {
     const eye = mood === 'sleep' ? '<path d="M41,58q5,4 10,0M65,58q5,4 10,0" fill="none" stroke="#2A2118" stroke-width="2.6" stroke-linecap="round"/>'
@@ -85,5 +93,5 @@
       '<rect class="sr" x="3" y="8" width="38" height="28" rx="5"' + (soft ? ' stroke-dasharray="4 3"' : '') + '/>' + (full ? '<rect class="sf" x="6" y="11" width="32" height="22" rx="3"/>' : '') +
       '<text class="st" x="22" y="27.500" text-anchor="middle" font-size="' + (w.length > 2 ? 12 : 13.5) + '">' + w + '</text></g></svg>';
   }
-  window.NArt = { scene: scene, ball: ball, skyColor: skyColor, ICON: ICON, stamp: stamp };
+  window.NArt = { scene: scene, far: far, ball: ball, skyColor: skyColor, ICON: ICON, stamp: stamp };
 })();
