@@ -263,8 +263,10 @@ public class WalkService extends Service implements SensorEventListener, Locatio
         sm = getSystemService(SensorManager.class);
         if (sm != null && canStep(this)) {
             Sensor s = sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER);
-            useDetector = s == null;
-            if (s == null) s = sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
+            if (s == null) {
+                s = sm.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR);
+                useDetector = s != null;
+            }
             if (s != null) sm.registerListener(this, s, SensorManager.SENSOR_DELAY_NORMAL, 0);
         }
         lm = getSystemService(LocationManager.class);
