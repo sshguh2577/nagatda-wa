@@ -76,5 +76,18 @@ function walk(d, k, km, o) { o = o || {}; id++; d.sessions.push(Object.assign({ 
   await p.act('[data-tab=set]'); await p.act('[data-act=mp-open]'); for (const [g, s, v] of [['wd', 'b', 'rice'], ['wd', 'l', 'rice'], ['wd', 'd', 'shake'], ['we', 'b', 'rice'], ['we', 'l', 'rice'], ['we', 'd', 'shake']]) await p.selectOption('#sheet select[data-g=' + g + '][data-s=' + s + ']', v); await p.waitForTimeout(250); await p.shot('61-식사계획'); await p.act('[data-act=mp-save]'); await p.act('[data-tab=home]'); await p.evaluate(() => document.querySelector('[data-act=meal-plan]').scrollIntoView({ block: 'center' })); await p.shot('62-계획대로'); await p.act('[data-act=meal-plan]'); d = await p.db(); is(JSON.stringify(d.days['2026-12-27'].meals) === '{"b":"rice","l":"rice","d":"shake"}', '계획대로 적기 ' + JSON.stringify(d.days['2026-12-27'].meals));
   // 그 밤에 바로 나가서 채우면 그날부터 센다
   await p.act('.gobar [data-act=start][data-k=out]'); await p.evaluate(() => Object.assign(__phone.walk, { sec: 1000, steps: 1800, dist: 1300, from: 400, fixes: 300, fixAge: 1 })); await p.waitForTimeout(1100); await p.act('[data-act=shoot]'); await p.waitForTimeout(150); await p.act('#sheet [data-act=shut]'); await p.act('[data-act=end]'); await p.act('[data-act=end-now]'); await p.waitForTimeout(300); d = await p.db(); is(d.start === '2026-12-27' && d.sessions.length === 1, '밤에 걸으면 그날부터'); await p.shot('63-밤-다녀옴'); await p.end('밤 설치');
+  // 8. 여러 가지 날
+  const mild = k => wx(k, { weather_code: 1, temperature_2m: 6, apparent_temperature: 4 }, { snow: [0, 0, 0, 0, 0, 0, 0, 0, 0], rain: [0, 0, 0, 0, 0, 0, 0, 0, 0], code: [1, 1, 1, 1, 1, 1, 1, 1, 1] });
+  const dz = (k, f) => { const x = base('2026-12-28'); for (let q = '2026-12-28'; q < k; q = N.addDays(q, 1)) if (![0, 6].includes(N.dow(q))) walk(x, q, 2.1); f(x); return x; };
+  const cases = [
+    ['70-일정-미리', '2026-12-30', 14, x => { x.sched.push({ id: 'p', type: 'busy', from: '2026-12-30', to: '2026-12-30', why: '근로 교육', at: T('2026-12-29', 20) }); x.days['2026-12-30'] = { steps: { app: 1200, n: 1200 } }; }, 0],
+    ['71-일정-당일-밤', '2026-12-30', 21, x => { x.sched.push({ id: 'p', type: 'busy', from: '2026-12-30', to: '2026-12-30', why: '갑자기 행사', at: T('2026-12-30', 9) }); x.days['2026-12-30'] = { steps: { app: 6400, n: 6400 } }; }, 0],
+    ['72-여행', '2026-12-31', 13, x => { x.sched.push({ id: 'p', type: 'trip', from: '2026-12-31', to: '2027-01-02', why: '새해 여행', at: T('2026-12-29', 20) }); }, 0],
+    ['73-토요일-보충', '2027-01-02', 10, x => { x.sessions = x.sessions.filter(q => q.key !== '2026-12-31'); }, 0],
+    ['74-토요일-쉼', '2027-01-02', 10, () => {}, 0],
+    ['75-아픔', '2026-12-30', 10, x => { x.sched.push({ id: 'p', type: 'sick', from: '2026-12-30', to: '2026-12-30', why: '감기', at: T('2026-12-30', 8) }); }, 0]
+  ];
+  for (const [n, k, h, f] of cases) { p = await open({ at: T(k, h, 5), mock: { data: dz(k, f), wx: mild(k) } }); await p.shot(n); await p.end(n); }
+  p = await open({ at: T('2026-12-30', 21, 5), mock: { data: dz('2026-12-30', cases[1][3]), wx: mild('2026-12-30') } }); await p.act('[data-act=ext-photo]'); await p.waitForTimeout(200); await p.act('#sheet [data-act=shut]'); await p.act('[data-act=ext-yes]'); d = await p.db(); is(N.dayOf(d, '2026-12-30', '2026-12-30').st === 'ext', '당일 일정: 사진과 밤 확인이면 출석'); await p.end('당일 일정');
   console.log('화면 맞음 ' + ok + ', 틀림 ' + ng); await br.close(); process.exit(ng ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
