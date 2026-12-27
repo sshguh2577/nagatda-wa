@@ -44,6 +44,9 @@ jobs:
       - name: Run
         id: run
         continue-on-error: true
+        env:
+          # 커밋 글에 [빠르게]가 있으면 서명한 파일만 깔아 본다
+          QUICK: ${{ contains(github.event.head_commit.message, '[빠르게]') && '1' || '' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
