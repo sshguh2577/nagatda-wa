@@ -362,6 +362,7 @@ public class MainActivity extends Activity {
             + "&wind_speed_unit=ms&timezone=Asia%%2FSeoul&past_days=1&forecast_days=8";
     private static final String AIR = "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=%.2f&longitude=%.2f&current=pm2_5,pm10&timezone=Asia%%2FSeoul";
     private volatile boolean wxBusy = false;
+    private volatile boolean hcBusy = false;
 
     private void fetchWeather(double lat, double lon) {
         if (wxBusy) return;
@@ -771,8 +772,14 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void health(String arg) {
+            if (hcBusy) return; // 앞에 물어본 것이 아직 안 끝났다
+            hcBusy = true;
             JSONObject o = parse(arg);
-            new Thread(() -> js("health", Health.read(a, o).toString())).start();
+            new Thread(() -> {
+                String r = Health.read(a, o).toString();
+                hcBusy = false;
+                js("health", r);
+            }).start();
         }
 
         @JavascriptInterface

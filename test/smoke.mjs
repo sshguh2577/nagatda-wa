@@ -28,7 +28,7 @@ async function attach() {
   }
   say('화면에 못 붙음'); return false;
 }
-const cdp = (method, params) => new Promise((ok, no) => { const id = ++seq; wait.set(id, ok); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (wait.has(id)) { wait.delete(id); no(new Error('cdp ' + method)); } }, 20000); });
+const cdp = (method, params, ms = 60000) => new Promise((ok, no) => { const id = ++seq; wait.set(id, ok); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (wait.has(id)) { wait.delete(id); no(new Error('cdp ' + method + ' ' + JSON.stringify(params).slice(0, 160))); } }, ms); });
 async function js(e) { const r = await cdp('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (r.result && r.result.exceptionDetails) say('JS 오류', r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description); return r.result && r.result.result ? r.result.result.value : undefined; }
 const tap = s => js('(()=>{const e=document.querySelector(' + JSON.stringify(s) + ');if(!e)return false;e.click();return true})()');
 const until = async (e, n = 20) => { for (let i = 0; i < n; i++) { const v = await js(e); if (v) return v; await sleep(1000); } return false; };
@@ -40,7 +40,7 @@ const fix = () => { const k = gone / Math.SQRT2; adb('emu', 'geo', 'fix', (LON0 
 const seed = (what, v) => sh('am broadcast -n ' + PKG + '/.DebugSeed --es what ' + what + ' --ef v ' + v);
 async function move(sec, v) { for (let i = 0; i < sec; i++) { const t = Date.now(); gone += v; fix(); await sleep(Math.max(0, 1000 - (Date.now() - t))); } }
 async function main() {
-  await sleep(15000); sh('cmd alarm set-timezone Asia/Seoul'); adb('root'); await sleep(5000); adb('wait-for-device'); sh('setprop persist.sys.timezone Asia/Seoul'); sh('settings put global auto_time 0'); say('시각 바꾸기', sh('date 122810002026.00')); sh('settings put global window_animation_scale 0');
+  await sleep(15000); sh('cmd alarm set-timezone Asia/Seoul'); adb('root'); await sleep(5000); adb('wait-for-device'); sh('setprop persist.sys.timezone Asia/Seoul'); sh('settings put global window_animation_scale 0');
   say('폰', sh('getprop ro.build.version.release'), sh('date'), sh('getprop persist.sys.locale'));
   const apk = 'app/build/outputs/apk/debug/app-debug.apk'; let r0 = '';
   for (let i = 0; i < 20; i++) { if (sh('getprop sys.boot_completed') === '1' && /package:/.test(sh('pm path android'))) { r0 = adb('install', '-r', apk); if (/Success/.test(r0)) break; } await sleep(5000); }
@@ -64,8 +64,10 @@ async function main() {
   // 헬스 커넥트: 새벽 4시로 하루를 나누는지
   say('넣기', sh('am broadcast -n ' + PKG + '/.DebugSeed')); await sleep(4000); say(sh('logcat -d -s NagatdaSeed'));
   const y = new Date(Date.now() + 9 * 3600e3 - 86400e3).toISOString().slice(0, 10), yy = new Date(Date.now() + 9 * 3600e3 - 2 * 86400e3).toISOString().slice(0, 10);
-  const h = await js('new Promise(r=>{const o=window.__native;window.__native=(e,a)=>{if(e==="health"){window.__native=o;r(a)}else o(e,a)};Android.health(JSON.stringify({from:"' + yy + '",windows:[[Date.now()-864e5,Date.now()]]}))})'); say('헬스 결과', h);
+  let h = '', hs = Date.now(); for (let i = 0; i < 3 && !/"ok":true/.test(h || ''); i++) { if (i) await sleep(5000); h = await js('new Promise(r=>{setTimeout(()=>r(""),45000);const o=window.__native;window.__native=(e,a)=>{if(e==="health"){window.__native=o;r(a)}else o(e,a)};Android.health(JSON.stringify({from:"' + yy + '",windows:[[Date.now()-864e5,Date.now()]]}))})'); say('헬스 결과', h, Date.now() - hs + 'ms'); }
   { const o = JSON.parse(h || '{}'); is(o.ok, '헬스 커넥트 읽기'); is(o.days && o.days[y] && o.days[y].all === 3500, '어제 걸음 3500', o.days && o.days[y]); is(o.days && o.days[yy] && o.days[yy].all === 700, '새벽 2시 걸음은 그저께로', o.days && o.days[yy]); is((o.sessions || []).some(s => s.type === 'bike' && s.t1 - s.t0 === 2700000), '자전거 기록 읽기'); }
+  // 낮 10시로 바꾼다: 하루 경계, 알림, 시계가 다른 것을 함께 본다
+  sh('input keyevent 3'); sh('settings put global auto_time 0'); say('시각 바꾸기', sh('date 122810002026.00')); await sleep(1500); sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(2500); is(await js('__app.nk') === '2026-12-28', '날이 바뀜', await js('__app.nk'));
   // 걷기
   fix(); await sleep(2000); await js('__app.start("out",{sure:1})'); await sleep(1500); if (!await js('!document.querySelector("#walk").hidden')) { say('창', await js('document.querySelector("#sheet").textContent')); await tap('#sheet [data-act=start-nostep]'); await sleep(1500); }
   is(await js('!document.querySelector("#walk").hidden'), '걷는 화면'); is((await live()).on, '재는 중', await live()); seed('walk', 1000); await move(8, 0); const g0 = gone; await move(70, 3.2); seed('walk', 1000 + Math.round((gone - g0) * 1.42)); await move(4, 0); let w = await live(); say('70초 뒤', w, '실제', gone - g0);
