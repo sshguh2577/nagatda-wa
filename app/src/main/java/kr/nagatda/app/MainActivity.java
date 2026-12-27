@@ -24,8 +24,10 @@ import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -57,6 +59,7 @@ public class MainActivity extends Activity {
     private static final String[] KINDS = {"loc", "step", "notif", "hc"};
 
     private WebView web;
+    private boolean shown = false;
     private String pendingExport = null;
     private volatile String pickedText = null;
     private volatile String launchAction = null;
@@ -70,6 +73,13 @@ public class MainActivity extends Activity {
         WalkService.channel(this);
         launchAction = openOf(getIntent());
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
+        makeWeb();
+        Reminders.schedule(this);
+        Steps.schedule(this);
+        new Thread(() -> Photos.tidy(getApplicationContext())).start();
+    }
+
+    private void makeWeb() {
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.ground));
         WebSettings s = web.getSettings();
@@ -90,19 +100,30 @@ public class MainActivity extends Activity {
                 }
                 return true;
             }
+
+            /** 메모리가 모자라 화면을 그리는 쪽만 죽는 일이 있다. 그대로 두면 앱이 통째로 꺼지므로, 걷기 재기는 두고 화면만 새로 만든다. */
+            @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                if (view != web) return true;
+                ViewGroup p = (ViewGroup) web.getParent();
+                if (p != null) p.removeView(web);
+                web.destroy();
+                web = null;
+                if (shown && !isFinishing()) makeWeb();
+                return true;
+            }
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "Android");
         setContentView(web);
         web.loadUrl("file:///android_asset/www/index.html");
-        Reminders.schedule(this);
-        Steps.schedule(this);
-        new Thread(() -> Photos.tidy(getApplicationContext())).start();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        shown = true;
+        if (web == null) makeWeb();
         Reminders.schedule(this);
         Steps.sample(this, () -> js("steps", Steps.days(this)));
         js("resume", "");
@@ -110,6 +131,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        shown = false;
         js("pause", "");
         super.onPause();
     }
