@@ -178,9 +178,9 @@
   const ownSteps = s => (s && s.capp > 0 ? s.capp : (s && s.app) || 0);
   function diffText(s) {
     if (!s) return ['', ''];
-    const a = ownSteps(s), part = s.capp > 0 ? s.cp : s.p; if (!(a > 0) || !(s.sh > 0)) return ['', ''];
+    const a = ownSteps(s), part = s.capp > 0 ? s.cp : s.p; if (part || !(a > 0) || !(s.sh > 0)) return ['', '']; // 중간부터 센 날은 견주지 않는다
     const d = Math.round((a - s.sh) / s.sh * 100);
-    return [(d > 0 ? '+' : '') + d + '%', Math.abs(d) >= 30 && Math.abs(a - s.sh) >= 1000 && !part ? 'bad' : ''];
+    return [(d > 0 ? '+' : '') + d + '%', Math.abs(d) >= 30 && Math.abs(a - s.sh) >= 1000 ? 'bad' : ''];
   }
   function stepsBox(e) {
     const s = e.o.d.steps || {}, d = diffText(s);
@@ -235,8 +235,8 @@
   }
 
   function nextWeek() {
-    const w = db.weeks[C.weekStart(nk)] || { lv: 2, tot: 2 }, a = C.LADDER[w.lv + 1], t = C.TOTALS[w.tot] < 5 ? C.TOTALS[w.tot + 1] : 0;
-    return '<p class="sub" style="padding-top:10px">' + (a ? '이번 주 거리의 90%를 채우고 빠진 날이 하루 이하면 다음 주 오늘 운동은 ' + C.km1(a) + 'km가 돼요. ' : '') + (t ? '하루 전체는 5일 이상 채우면 ' + C.km1(t) + 'km가 돼요.' : '') + '</p>';
+    const w = db.weeks[C.weekStart(nk)] || { lv: 2, tot: 2 }, a = C.LADDER[w.lv + 1], cur = C.totalKm(db, nk), t = C.TOTALS[w.tot] < 5 ? Math.max(C.TOTALS[w.tot + 1], C.goalKm(db, nk) + 1) : 0;
+    return '<p class="sub" style="padding-top:10px">' + (a ? '이번 주 거리의 90%를 채우고 빠진 날이 하루 이하면 다음 주 오늘 운동은 ' + C.km1(a) + 'km가 돼요. ' : '') + (t > cur ? '하루 전체는 5일 이상 채우면 ' + C.km1(t) + 'km가 돼요.' : a && a + 1 > cur ? '하루 전체도 ' + C.km1(a + 1) + 'km가 돼요.' : '') + '</p>';
   }
 
   /* ---------- 기록 ---------- */
@@ -531,7 +531,7 @@
     const s = C.weekSum(db, wk, nk), L = [C.report(db, wk, nk)], ms = [], lv = db.str;
     s.w.days.forEach(e => e.o.ss.forEach(x => { const p = (x.photos || []).find(q => q.ok); if (p) ms.push(C.DOW[C.dow(e.key)] + ' ' + x.mission + (p.sim < 20 ? ' (지난 사진과 ' + p.sim + '칸 차이)' : '') + (x.why ? ' [실내: ' + x.why + ']' : '')); }));
     if (ms.length) L.push('사진에 있어야 할 것: ' + ms.join(' / '));
-    const cmp = s.w.days.filter(e => e.o.d.steps && e.o.d.steps.sh > 0 && ownSteps(e.o.d.steps) > 0).map(e => C.DOW[C.dow(e.key)] + ' ' + diffText(e.o.d.steps)[0]); if (cmp.length) L.push('앱과 삼성헬스 걸음 차이: ' + cmp.join(', '));
+    const cmp = s.w.days.filter(e => e.o.d.steps && diffText(e.o.d.steps)[0]).map(e => C.DOW[C.dow(e.key)] + ' ' + diffText(e.o.d.steps)[0]); if (cmp.length) L.push('앱과 삼성헬스 걸음 차이: ' + cmp.join(', '));
     L.push('팔굽혀펴기 ' + C.STR.push[lv.push].name + ' ' + C.STR.push[lv.push].n + '개, 스쿼트 ' + C.STR.squat[lv.squat].n + '개, 플랭크 ' + C.STR.plank[lv.plank].n + '초');
     return L.join('\n');
   }
