@@ -85,17 +85,20 @@ final class Health {
 
     private static final Executor NOW = Runnable::run;
 
-    private static AggregateRecordsRequest.Builder<Long> steps(android.health.connect.TimeRangeFilter t, boolean sh) {
+    private static AggregateRecordsRequest.Builder<Long> steps(android.health.connect.TimeRangeFilter t, String pkg) {
         AggregateRecordsRequest.Builder<Long> b = new AggregateRecordsRequest.Builder<Long>(t).addAggregationType(StepsRecord.STEPS_COUNT_TOTAL);
-        if (sh) b.addDataOriginsFilter(new DataOrigin.Builder().setPackageName(SAMSUNG).build());
+        if (pkg != null) b.addDataOriginsFilter(new DataOrigin.Builder().setPackageName(pkg).build());
         return b;
     }
 
-    /** 새벽 4시부터 다음 날 새벽 4시까지를 하루로 해서 날마다의 걸음을 읽는다. */
+    /**
+     * 날마다의 걸음을 읽는다. 삼성헬스는 하루 걸음을 0시~23시 59분짜리 기록 하나로 넘기기도 해서,
+     * 새벽 4시로 자르면 숫자가 쪼개진다. 그래서 여기서는 달력 날짜(0시~24시)로 세고, 오늘도 자정까지로 잡아 통째로 읽는다.
+     */
     private static void daily(HealthConnectManager m, LocalDate from, boolean sh, JSONObject days, String name) throws Exception {
-        LocalDateTime a = from.atTime(4, 0), z = LocalDateTime.now();
+        LocalDateTime a = from.atStartOfDay(), z = LocalDate.now().plusDays(1).atStartOfDay();
         if (!a.isBefore(z)) return;
-        AggregateRecordsRequest<Long> q = steps(new LocalTimeRangeFilter.Builder().setStartTime(a).setEndTime(z).build(), sh).build();
+        AggregateRecordsRequest<Long> q = steps(new LocalTimeRangeFilter.Builder().setStartTime(a).setEndTime(z).build(), sh ? SAMSUNG : null).build();
         List<AggregateRecordsGroupedByPeriodResponse<Long>> rs = wait(r -> m.aggregateGroupByPeriod(q, Period.ofDays(1), NOW, r));
         for (AggregateRecordsGroupedByPeriodResponse<Long> g : rs) {
             Long v = g.get(StepsRecord.STEPS_COUNT_TOTAL);
@@ -108,6 +111,15 @@ final class Health {
             }
             d.put(name, v);
         }
+    }
+
+    /** 그 시간대에 짧게 나뉜 기록이 있는지. 하루짜리 기록 하나뿐이면 걷는 동안의 걸음은 알 수 없다. */
+    private static boolean fine(HealthConnectManager m, TimeInstantRangeFilter t, String pkg) throws Exception {
+        ReadRecordsRequestUsingFilters<StepsRecord> q = new ReadRecordsRequestUsingFilters.Builder<>(StepsRecord.class).setTimeRangeFilter(t)
+                .addDataOrigins(new DataOrigin.Builder().setPackageName(pkg).build()).setPageSize(50).build();
+        ReadRecordsResponse<StepsRecord> r = wait(x -> m.readRecords(q, NOW, x));
+        for (StepsRecord s : r.getRecords()) if (s.getEndTime().getEpochSecond() - s.getStartTime().getEpochSecond() <= 7200) return true;
+        return false;
     }
 
     /**
@@ -136,9 +148,13 @@ final class Health {
             for (int i = 0; win != null && i < win.length() && i < 12; i++) {
                 JSONArray w = win.getJSONArray(i);
                 TimeInstantRangeFilter t = new TimeInstantRangeFilter.Builder().setStartTime(Instant.ofEpochMilli(w.getLong(0))).setEndTime(Instant.ofEpochMilli(w.getLong(1))).build();
-                AggregateRecordsRequest<Long> q = steps(t, true).build();
-                AggregateRecordsResponse<Long> r = wait(x -> m.aggregate(q, NOW, x));
-                Long v = r.get(StepsRecord.STEPS_COUNT_TOTAL);
+                String pkg = arg.optString("pkg", SAMSUNG);
+                Long v = null;
+                if (fine(m, t, pkg)) {
+                    AggregateRecordsRequest<Long> q = steps(t, pkg).build();
+                    AggregateRecordsResponse<Long> r = wait(x -> m.aggregate(q, NOW, x));
+                    v = r.get(StepsRecord.STEPS_COUNT_TOTAL);
+                }
                 out.put(v == null ? JSONObject.NULL : v);
             }
             o.put("windows", out);

@@ -89,5 +89,8 @@ function walk(d, k, km, o) { o = o || {}; id++; d.sessions.push(Object.assign({ 
   ];
   for (const [n, k, h, f] of cases) { p = await open({ at: T(k, h, 5), mock: { data: dz(k, f), wx: mild(k) } }); await p.shot(n); await p.end(n); }
   p = await open({ at: T('2026-12-30', 21, 5), mock: { data: dz('2026-12-30', cases[1][3]), wx: mild('2026-12-30') } }); await p.act('[data-act=ext-photo]'); await p.waitForTimeout(200); await p.act('#sheet [data-act=shut]'); await p.act('[data-act=ext-yes]'); d = await p.db(); is(N.dayOf(d, '2026-12-30', '2026-12-30').st === 'ext', '당일 일정: 사진과 밤 확인이면 출석'); await p.end('당일 일정');
+  // 9. 밤에 깔아도 삼성헬스를 지난 7일부터 읽고, 달력 날짜로 견준다
+  const d9 = base('2026-12-28'); d9.weeks = { '2026-12-27': { lv: 4, tot: 2, why: '' } }; p = await open({ at: T('2026-12-28', 1, 20), dark: true, mock: { data: d9, wx: wx('2026-12-28', { is_day: 0 }), steps: { '2026-12-27': { n: 900, p: 1, c: 640, cp: 1 } }, hc: { '2026-12-27': { all: 5210, sh: 5210 } } } });
+  is(await p.evaluate(() => __phone.health.from) === '2026-12-20', '지난 7일부터 읽음 ' + await p.evaluate(() => __phone.health.from)); is(/하루 전체/.test(await p.textContent('.board')) && /5,210걸음/.test(await p.textContent('#view')), '삼성헬스 걸음 보임'); await p.evaluate(() => { document.querySelector('#view').scrollTop = 900; }); await p.waitForTimeout(200); is((await p.evaluate(() => __phone.bars[0])) === '#16191C', '넘기면 위 막대도 바탕색'); await p.shot('80-걸음비교'); await p.act('[data-tab=cal]'); is(/2.8km가 돼요/.test(await p.textContent('#view')) && /4.5km가 돼요/.test(await p.textContent('#view')), '다음 주 안내'); await p.shot('81-다음주', true); await p.end('밤 삼성헬스');
   console.log('화면 맞음 ' + ok + ', 틀림 ' + ng); await br.close(); process.exit(ng ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

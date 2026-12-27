@@ -67,10 +67,10 @@
     if (s.n == null) { if (db.days[k]) delete db.days[k].steps; return; }
     day(k).steps = s;
   }
-  function onSteps(m) { Object.keys(m).forEach(k => { if (k >= C.addDays(nk, -10) && k <= nk) setSteps(k, { app: m[k].n, p: m[k].p ? 1 : 0 }); }); }
+  function onSteps(m) { Object.keys(m).forEach(k => { if (k >= C.addDays(nk, -10) && k <= nk) setSteps(k, { app: m[k].n || 0, p: m[k].p ? 1 : 0, capp: m[k].c || 0, cp: m[k].cp ? 1 : 0 }); }); }
   function askHealth() {
     if (!stat.hcOk) return;
-    const from = C.addDays(nk, -7) < db.start ? db.start : C.addDays(nk, -7);
+    const from = C.addDays(nk, -7);
     tmp.win = db.sessions.filter(s => !s.del && s.shs == null && s.key >= from && s.kind !== 'in').slice(-10);
     call('health', JSON.stringify({ from: from, windows: tmp.win.map(s => [s.t0, s.t1]) }));
   }
@@ -103,10 +103,10 @@
       const st = e.o.steps || 0, need = Math.max(0, C.EXT_STEPS - st), ph = e.o.d.extPhoto && e.o.d.extPhoto.ok;
       h = '<div class="br' + (need ? '' : ' done') + '">' + (need ? I.up : I.check) + '<b>걸음</b><span class="v num">' + (need ? comma(need) : '도착') + '</span></div>';
       if (e.x.type === 'trip' || !C.isPre(e.x, e.key)) h += '<div class="br' + (ph ? ' done' : '') + '">' + (ph ? I.check : I.up) + '<b>사진</b><span class="v num">' + (ph ? '도착' : '1<i>장</i>') + '</span></div>';
-    } else if (rest && !e.can && !C.DONE[e.st]) h = '<div class="br"><span></span><b>쉬는 날</b><span></span></div>' + row('하루 걷기', L.tot);
+    } else if (rest && !e.can && !C.DONE[e.st]) h = '<div class="br"><span></span><b>쉬는 날</b><span></span></div>' + row('하루 전체', L.tot);
     else {
       const wait = !C.DONE[e.st] && L.att <= 0.001 && !photo;
-      h = (wait ? '<div class="br">' + I.up + '<b>' + (e.can ? '보충' : '출석') + '</b><span class="v num" style="font:700 17px/1 system-ui">사진만</span></div>' : row(e.can ? '보충' : '출석', L.att)) + (rest ? '' : row('오늘 운동', L.goal)) + row('하루 걷기', L.tot);
+      h = (wait ? '<div class="br">' + I.up + '<b>' + (e.can ? '보충' : '출석') + '</b><span class="v num" style="font:700 17px/1 system-ui">사진만</span></div>' : row(e.can ? '보충' : '출석', L.att)) + (rest ? '' : row('오늘 운동', L.goal)) + row('하루 전체', L.tot);
     }
     return '<div class="board"><div>' + h + '</div></div>';
   }
@@ -174,17 +174,19 @@
     const m = (db.days[k] || {}).meals || {}, s = C.weekSum(db, wk, nk), pl = mealPlan(k), h = lateNow() ? 24 : new Date(now()).getHours(), due = SLOTS.filter((x, i) => pl[x[0]] && !m[x[0]] && h >= [7, 12, 18][i]);
     return '<section class="sec"><h2>식사 <small>이번 주 면이나 배달 ' + s.noodle + ' / ' + db.set.noodleMax + '번</small></h2><div class="meals">' + SLOTS.map(x => '<button class="meal' + (m[x[0]] ? ' on' + (m[x[0]] === 'noodle' ? ' n' : '') : '') + '" data-act="meal" data-s="' + x[0] + '"><span>' + x[1] + '</span><b>' + (m[x[0]] ? MEALS[m[x[0]]][0] : '적기') + '</b>' + (!m[x[0]] && pl[x[0]] ? '<span>계획 ' + MEALS[pl[x[0]]][0] + '</span>' : '') + '</button>').join('') + '</div>' + (due.length ? '<button class="btn sm" style="width:100%;margin-top:8px" data-act="meal-plan">' + due.map(x => x[1]).join(', ') + ' 계획대로 먹었어요</button>' : '') + '</section>';
   }
+  // 삼성헬스와 견줄 때는 달력 날짜(0시~24시)로 센 걸음을 쓴다
+  const ownSteps = s => (s && s.capp > 0 ? s.capp : (s && s.app) || 0);
   function diffText(s) {
     if (!s) return ['', ''];
-    if (!(s.app > 0) || !(s.sh > 0)) return ['', ''];
-    const d = Math.round((s.app - s.sh) / s.sh * 100);
-    return [(d > 0 ? '+' : '') + d + '%', Math.abs(d) >= 30 && Math.abs(s.app - s.sh) >= 1000 && !s.p ? 'bad' : ''];
+    const a = ownSteps(s), part = s.capp > 0 ? s.cp : s.p; if (!(a > 0) || !(s.sh > 0)) return ['', ''];
+    const d = Math.round((a - s.sh) / s.sh * 100);
+    return [(d > 0 ? '+' : '') + d + '%', Math.abs(d) >= 30 && Math.abs(a - s.sh) >= 1000 && !part ? 'bad' : ''];
   }
   function stepsBox(e) {
     const s = e.o.d.steps || {}, d = diffText(s);
     const sh = !stat.hc ? '이 폰은 헬스 커넥트를 못 써요' : !stat.hcOk ? '아직 연결 안 함' : s.sh > 0 ? comma(s.sh) + '걸음' : db.meta.hc && !db.meta.hc.ok && db.meta.hc.why === 'fail' ? '못 읽었어요' : '아직 안 넘어옴';
-    return '<section class="sec"><h2>걸음 비교 <small>' + (e.o.walk != null ? '오늘 ' + C.km1(e.o.walk) + 'km' : '') + '</small></h2><div class="list"><div class="li"><div class="m"><b>이 앱</b>' + (s.p && s.app > 0 ? '<span class="sub">중간부터 세서 덜 나올 수 있어요</span>' : '') + '</div><span class="val">' + (s.app > 0 ? comma(s.app) + '걸음' : '아직 없음') + '</span></div>' +
-      '<button class="li" data-act="' + (stat.hc && !stat.hcOk ? 'hc' : 'hc-sync') + '"><div class="m"><b>삼성헬스</b>' + (stat.hcOk && !(s.sh > 0) ? '<span class="sub">삼성헬스를 한 번 열면 걸음이 넘어와요</span>' : d[0] ? '<span class="sub ' + d[1] + '">앱과 ' + d[0] + ' 차이</span>' : '') + '</div><span class="val">' + sh + '</span>' + I.next + '</button></div></section>';
+    return '<section class="sec"><h2>걸음 비교 <small>' + (e.o.walk != null ? '오늘 ' + C.km1(e.o.walk) + 'km' : '') + '</small></h2><div class="list"><div class="li"><div class="m"><b>이 앱</b>' + (ownSteps(s) > 0 && (s.capp > 0 ? s.cp : s.p) ? '<span class="sub">중간부터 세서 덜 나올 수 있어요</span>' : '') + '</div><span class="val">' + (ownSteps(s) > 0 ? comma(ownSteps(s)) + '걸음' : '아직 없음') + '</span></div>' +
+      '<button class="li" data-act="' + (stat.hc && !stat.hcOk ? 'hc' : 'hc-sync') + '"><div class="m"><b>삼성헬스</b>' + (stat.hcOk && !(s.sh > 0) ? '<span class="sub">며칠 늦어도 지난 7일 치를 채워요</span>' : d[0] ? '<span class="sub ' + d[1] + '">앱과 ' + d[0] + ' 차이</span>' : '') + '</div><span class="val">' + sh + '</span>' + I.next + '</button></div></section>';
   }
   function home() {
     const e = C.dayOf(db, nk, nk), p = C.plan(db, nk, fcNow()), L = left(e, p, 0), s = stage(), t = tod(), sk = sky(), n = C.streak(db, nk), on = live && live.on;
@@ -228,8 +230,13 @@
     return '<div class="head"><h1>' + y + '년 ' + m + '월</h1><div class="mv"><button data-act="mon" data-d="-1" aria-label="지난달">' + I.back + '</button><button data-act="mon" data-d="1" aria-label="다음 달">' + I.next + '</button></div></div>' +
       '<div class="big3"><div><b>' + C.streak(db, nk) + '<i>일</i></b><span>이어 가는 중</span></div><div><b>' + att + '<i>일</i></b><span>이달 출석</span></div><div><b>' + w.passLeft + '<i>장</i></b><span>휴식권</span></div></div>' +
       '<div class="cal">' + C.DOW.map(x => '<div class="w">' + x + '</div>').join('') + h + '</div>' +
-      '<section class="sec"><h2>이번 주 남은 길 <small>' + C.km1(p.remain) + 'km</small></h2>' + (plan || '<p class="sub">이번 주는 끝났어요.</p>') + (p.left ? '<p class="sub" style="padding-top:8px">하루에 1km 넘게 몰아서 더하지 않아요. 남는 ' + C.km1(p.left) + 'km는 다음 주로 넘기지 않고 지워요.</p>' : '') + '</section>' +
+      '<section class="sec"><h2>이번 주 남은 길 <small>' + C.km1(p.remain) + 'km</small></h2>' + (plan || '<p class="sub">이번 주는 끝났어요.</p>') + nextWeek() + (p.left ? '<p class="sub" style="padding-top:8px">하루에 1km 넘게 몰아서 더하지 않아요. 남는 ' + C.km1(p.left) + 'km는 다음 주로 넘기지 않고 지워요.</p>' : '') + '</section>' +
       '<section class="sec" style="padding-bottom:28px"><button class="btn" style="width:100%" data-act="sched">일정 적기</button></section>';
+  }
+
+  function nextWeek() {
+    const w = db.weeks[C.weekStart(nk)] || { lv: 2, tot: 2 }, a = C.LADDER[w.lv + 1], t = C.TOTALS[w.tot] < 5 ? C.TOTALS[w.tot + 1] : 0;
+    return '<p class="sub" style="padding-top:10px">' + (a ? '이번 주 거리의 90%를 채우고 빠진 날이 하루 이하면 다음 주 오늘 운동은 ' + C.km1(a) + 'km가 돼요. ' : '') + (t ? '하루 전체는 5일 이상 채우면 ' + C.km1(t) + 'km가 돼요.' : '') + '</p>';
   }
 
   /* ---------- 기록 ---------- */
@@ -247,14 +254,14 @@
     }).join('');
     const kc = db.me.w > 30 ? C.kcal(s.w.days.reduce((a, e) => a + e.o.km, 0), s.runKm, db.me.w) : 0, m = {};
     s.w.days.forEach(e => { const x = e.o.d.meals || {}; Object.keys(x).forEach(k => { m[x[k]] = (m[x[k]] || 0) + 1; }); });
-    const cmp = s.w.days.filter(e => e.key <= nk && e.o.d.steps).map(e => { const x = e.o.d.steps, d = diffText(x); return '<tr><td>' + C.DOW[C.dow(e.key)] + ' ' + +e.key.slice(8) + '</td><td>' + (x.app > 0 ? comma(x.app) + (x.p ? '*' : '') : '없음') + '</td><td>' + (x.sh > 0 ? comma(x.sh) : '없음') + '</td><td class="' + d[1] + '">' + (d[0] || '') + '</td></tr>'; }).join('');
+    const cmp = s.w.days.filter(e => e.key <= nk && e.o.d.steps).map(e => { const x = e.o.d.steps, d = diffText(x); return '<tr><td>' + C.DOW[C.dow(e.key)] + ' ' + +e.key.slice(8) + '</td><td>' + (ownSteps(x) > 0 ? comma(ownSteps(x)) + ((x.capp > 0 ? x.cp : x.p) ? '*' : '') : '없음') + '</td><td>' + (x.sh > 0 ? comma(x.sh) : '없음') + '</td><td class="' + d[1] + '">' + (d[0] || '') + '</td></tr>'; }).join('');
     const pl = C.STR.push[db.str.push], T = db.tests.slice(-4).reverse(), best = db.sessions.filter(x => !x.del && x.by === 'gps' && x.km >= 1 && !x.flags.length && x.sec).map(x => x.sec / x.km).sort((a, b) => a - b)[0];
     const P = allPics();
     return '<div class="head"><h1>' + (wkOff === 0 ? '이번 주' : wkOff === -1 ? '지난주' : C.label(wk) + ' 주') + '</h1><div class="mv"><button data-act="wk" data-d="-1" aria-label="앞 주">' + I.back + '</button><button data-act="wk" data-d="1" aria-label="다음 주"' + (wkOff >= 0 ? ' disabled style="opacity:.3"' : '') + '>' + I.next + '</button></div></div>' +
       '<div class="big3"><div><b>' + C.km1(s.done) + '<i>km</i></b><span>목표 ' + C.km1(s.goal) + 'km</span></div><div><b>' + s.att + '<i>일</i></b><span>출석</span></div><div><b>' + s.str + '<i>번</i></b><span>맨몸운동</span></div></div>' +
       '<section class="sec"><div class="bars">' + bar + '</div><div class="bx">' + s.w.days.map(e => '<span>' + C.DOW[C.dow(e.key)] + '</span>').join('') + '</div><p class="sub" style="padding-top:8px">검은 줄이 그날 목표예요.' + (s.runKm > 0.1 ? ' 달린 거리는 ' + C.km1(s.runKm) + 'km예요.' : '') + (kc ? ' 걸어서 쓴 열량은 어림잡아 ' + comma(kc) + 'kcal예요.' : '') + '</p>' + (s.runKm > 3 && db.me.h > 100 && db.me.w / Math.pow(db.me.h / 100, 2) >= 30 ? '<p class="bad" style="padding-top:4px">이번 주에 3km 넘게 달렸어요. 무릎을 위해 남은 날은 걸어요.</p>' : '') + '</section>' +
       '<section class="sec"><button class="btn sign" style="width:100%" data-act="report">한 주 점검표 보내기</button></section>' +
-      '<section class="sec"><h2>걸음 비교</h2>' + (cmp ? '<table><tr><th>날짜</th><th>이 앱</th><th>삼성헬스</th><th>차이</th></tr>' + cmp + '</table><p class="sub" style="padding-top:6px">*는 중간에 앱이 꺼져 있어서 덜 센 날이에요.</p>' : '<p class="sub">아직 센 걸음이 없어요.</p>') + '</section>' +
+      '<section class="sec"><h2>걸음 비교</h2>' + (cmp ? '<table><tr><th>날짜</th><th>이 앱</th><th>삼성헬스</th><th>차이</th></tr>' + cmp + '</table><p class="sub" style="padding-top:6px">0시부터 24시까지 센 걸음이에요. *는 중간부터 세서 덜 나온 날이에요.</p>' : '<p class="sub">아직 센 걸음이 없어요.</p>') + '</section>' +
       '<section class="sec"><h2>식사</h2><p>' + (Object.keys(m).length ? Object.keys(MEALS).filter(k => m[k]).map(k => MEALS[k][0] + ' ' + m[k] + '번').join(', ') : '<span class="sub">아직 적은 게 없어요.</span>') + '</p></section>' +
       '<section class="sec"><h2>체력</h2><div class="list"><button class="li" data-act="str"><div class="m"><b>팔굽혀펴기</b><span class="sub">' + pl.name + ' ' + pl.n + '개씩 3세트. 몸무게의 ' + pl.pct + '%</span></div>' + I.next + '</button><button class="li" data-act="test"><div class="m"><b>체력 재기</b><span class="sub">' + (T.length ? T.map(x => C.label(x.key) + ' 바닥 ' + x.push + '개').join(', ') : '4주마다 한 번 재면 나아진 게 보여요') + '</span></div>' + I.next + '</button>' + (best ? '<div class="li"><div class="m"><b>가장 빠른 1km</b></div><span class="val">' + mmss(best) + '</span></div>' : '') + '</div></section>' +
       '<section class="sec" style="padding-bottom:28px"><h2>사진 <small>' + (P.length ? P.length + '장' : '') + '</small></h2>' + (pics(P.slice(0, 12)) || '<p class="sub">걷는 동안 찍은 사진이 여기에 모여요.</p>') + '</section>';
@@ -267,7 +274,7 @@
   function setp() {
     const n = db.set.n, ok = (v, w) => li('req" data-w="' + w[0], w[1], w[2], v ? '켜짐' : '꺼짐', !v);
     return '<div class="head"><h1>설정</h1></div>' +
-      '<section class="sec"><h2>몸과 거리</h2><div class="list">' + li('body', '키와 몸무게', '어림값이면 돼요', db.me.h ? db.me.h + 'cm, ' + db.me.w + 'kg' : '안 적음') + li('dist', '하루 거리', '오늘 운동과 하루 총 걷기', C.km1(C.goalKm(db, nk)) + ' / ' + C.km1(C.totalKm(db, nk)) + 'km') + li('strday', '맨몸운동 하는 날', '', db.set.strDows.map(d => C.DOW[d]).join(', ')) + li('mp-open', '식사 계획', '평일과 주말에 무엇을 먹을지', db.set.meals ? '정함' : '안 정함') + '</div></section>' +
+      '<section class="sec"><h2>몸과 거리</h2><div class="list">' + li('body', '키와 몸무게', '어림값이면 돼요', db.me.h ? db.me.h + 'cm, ' + db.me.w + 'kg' : '안 적음') + li('dist', '하루 거리', '오늘 운동과 하루 전체', C.km1(C.goalKm(db, nk)) + ' / ' + C.km1(C.totalKm(db, nk)) + 'km') + li('strday', '맨몸운동 하는 날', '', db.set.strDows.map(d => C.DOW[d]).join(', ')) + li('mp-open', '식사 계획', '평일과 주말에 무엇을 먹을지', db.set.meals ? '정함' : '안 정함') + '</div></section>' +
       '<section class="sec"><h2>알림</h2><div class="list">' + ALN.map(x => '<div class="li"><button class="m" data-act="time" data-n="' + x[0] + '"><b>' + x[1] + '</b><span class="sub">' + two(n[x[0]].h) + ':' + two(n[x[0]].m) + '</span></button>' + sw(n[x[0]].on, 'al-sw', 'data-n="' + x[0] + '" aria-label="' + x[1] + '"') + '</div>').join('') +
       '<div class="li"><div class="m"><b>해 뜨기 전에도 부르기</b><span class="sub">꺼 두면 아침 알림은 해가 뜬 뒤에만 와요</span></div>' + sw(db.set.dawn, 'dawn', 'aria-label="해 뜨기 전에도 부르기"') + '</div>' + li('al-test', '알림 시험하기', '') + '</div></section>' +
       '<section class="sec"><h2>폰 권한</h2><div class="list">' + ok(stat.loc, ['loc', '위치', '걷는 동안 거리를 재요']) + ok(stat.step, ['step', '신체 활동', '걸음을 세요']) + ok(stat.notif, ['notif', '알림', '']) + ok(stat.battery, ['battery', '배터리 제한 없음', '켜 두면 화면을 꺼도 덜 끊겨요']) + li(stat.hc && !stat.hcOk ? 'hc' : 'hc-help', '삼성헬스', '헬스 커넥트로 걸음을 읽어요', !stat.hc ? '못 씀' : stat.hcOk ? '연결됨' : '연결 안 함', !stat.hcOk) + '</div></section>' +
@@ -282,7 +289,8 @@
     if (tab !== 'home') bars('');
     v.innerHTML = PAGES[tab]();
     document.querySelectorAll('.tabs button').forEach(b => { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-    v.scrollTop = topScroll ? 0 : y;
+    v.scrollTop = topScroll ? 0 : y; past = false;
+    if (tab === 'home' && v.scrollTop > 330) { past = true; bars(''); }
   }
 
   /* ---------- 창 ---------- */
@@ -508,7 +516,7 @@
     const P = []; o.ss.forEach(s => (s.photos || []).forEach(p => P.push({ name: p.name, key: k, sid: s.id }))); if (o.d.extPhoto) P.push({ name: o.d.extPhoto.name, key: k });
     const m = o.d.meals || {};
     sheet('<h2>' + C.label(k, true) + '</h2><p><b>' + (C.ST_NAME[e.st] || '') + (e.full ? ', 목표까지 다 함' : '') + '</b></p>' + (e.x ? '<p>' + esc(e.x.why) + '</p>' : '') +
-      '<p class="sub">' + [o.ex > 0.04 ? '운동 ' + C.km1(o.ex) + ' / ' + C.km1(e.goal) + 'km' : '', o.walk != null ? '하루 걷기 ' + C.km1(o.walk) + 'km (' + comma(o.steps || 0) + '걸음)' : '', o.brk ? '5분 산책 ' + o.brk + '번' : '', o.str ? '맨몸운동 함' : ''].filter(Boolean).join('. ') + '</p>' +
+      '<p class="sub">' + [o.ex > 0.04 ? '운동 ' + C.km1(o.ex) + ' / ' + C.km1(e.goal) + 'km' : '', o.walk != null ? '하루 전체 ' + C.km1(o.walk) + 'km (' + comma(o.steps || 0) + '걸음)' : '', o.brk ? '5분 산책 ' + o.brk + '번' : '', o.str ? '맨몸운동 함' : ''].filter(Boolean).join('. ') + '</p>' +
       (Object.keys(m).length ? '<p class="sub">' + SLOTS.filter(s => m[s[0]]).map(s => s[1] + ' ' + MEALS[m[s[0]]][0]).join(', ') + '</p>' : '') + (P.length ? '<div style="margin-top:12px">' + pics(P) + '</div>' : '') +
       (o.ss.length ? '<div class="list" style="background:var(--soft);margin-top:12px">' + o.ss.map(s => '<button class="li" data-act="ses" data-id="' + s.id + '"><div class="m"><b>' + hm(s.t0) + ' ' + (s.kind === 'in' ? '실내' : s.kind === 'brk' ? '5분 산책' : '밖') + ' ' + C.km1(s.km) + 'km</b><span class="sub">' + mins(s.sec) + '</span></div>' + I.next + '</button>').join('') + '</div>' : '') + btns(B('shut', '닫기', 'line')));
   }
@@ -523,7 +531,7 @@
     const s = C.weekSum(db, wk, nk), L = [C.report(db, wk, nk)], ms = [], lv = db.str;
     s.w.days.forEach(e => e.o.ss.forEach(x => { const p = (x.photos || []).find(q => q.ok); if (p) ms.push(C.DOW[C.dow(e.key)] + ' ' + x.mission + (p.sim < 20 ? ' (지난 사진과 ' + p.sim + '칸 차이)' : '') + (x.why ? ' [실내: ' + x.why + ']' : '')); }));
     if (ms.length) L.push('사진에 있어야 할 것: ' + ms.join(' / '));
-    const cmp = s.w.days.filter(e => e.o.d.steps && e.o.d.steps.sh > 0 && e.o.d.steps.app > 0).map(e => C.DOW[C.dow(e.key)] + ' ' + diffText(e.o.d.steps)[0]); if (cmp.length) L.push('앱과 삼성헬스 걸음 차이: ' + cmp.join(', '));
+    const cmp = s.w.days.filter(e => e.o.d.steps && e.o.d.steps.sh > 0 && ownSteps(e.o.d.steps) > 0).map(e => C.DOW[C.dow(e.key)] + ' ' + diffText(e.o.d.steps)[0]); if (cmp.length) L.push('앱과 삼성헬스 걸음 차이: ' + cmp.join(', '));
     L.push('팔굽혀펴기 ' + C.STR.push[lv.push].name + ' ' + C.STR.push[lv.push].n + '개, 스쿼트 ' + C.STR.squat[lv.squat].n + '개, 플랭크 ' + C.STR.plank[lv.plank].n + '초');
     return L.join('\n');
   }
@@ -571,7 +579,7 @@
   function bodySheet() { sheet('<h2>키와 몸무게</h2><p class="sub">걸음 길이와 열량을 어림하는 데만 써요. 폰 밖으로 안 나가요.</p><label class="f">키</label>' + stepper('h', db.me.h || 172, 'cm', 130, 210, 1) + '<label class="f">몸무게</label>' + stepper('w', db.me.w || 75, 'kg', 35, 200, 1) + btns(B('body-save', '저장', 'go'), B('shut', '닫기', 'line'))); }
   function distSheet() {
     const w = db.weeks[C.weekStart(nk)];
-    sheet('<h2>하루 거리</h2><p class="sub">주마다 저절로 조금씩 바뀌어요. 직접 바꾸면 이번 주부터 바로 들어가요.</p><label class="f">오늘 운동</label><div class="opts c5" style="margin-top:6px">' + C.LADDER.slice(0, 10).map((x, i) => '<button class="opt" aria-pressed="' + (w.lv === i) + '" data-act="lv" data-v="' + i + '">' + C.km1(x) + '</button>').join('') + '</div><label class="f">하루 총 걷기 <small>오늘 운동을 포함한 거리예요</small></label><div class="opts c5" style="margin-top:6px">' + C.TOTALS.map((x, i) => '<button class="opt" aria-pressed="' + (w.tot === i) + '" data-act="tt" data-v="' + i + '">' + C.km1(x) + '</button>').join('') + '</div>' + btns(B('shut', '닫기', 'line')));
+    sheet('<h2>하루 거리</h2><p class="sub">주마다 저절로 조금씩 바뀌어요. 직접 바꾸면 이번 주부터 바로 들어가요.</p><label class="f">오늘 운동</label><div class="opts c5" style="margin-top:6px">' + C.LADDER.slice(0, 10).map((x, i) => '<button class="opt" aria-pressed="' + (w.lv === i) + '" data-act="lv" data-v="' + i + '">' + C.km1(x) + '</button>').join('') + '</div><label class="f">하루 전체 <small>오늘 운동까지 더한 거리예요</small></label><div class="opts c5" style="margin-top:6px">' + C.TOTALS.map((x, i) => '<button class="opt" aria-pressed="' + (w.tot === i) + '" data-act="tt" data-v="' + i + '">' + C.km1(x) + '</button>').join('') + '</div>' + btns(B('shut', '닫기', 'line')));
   }
   function setLv(i, sure) {
     const w = db.weeks[C.weekStart(nk)];
@@ -581,7 +589,7 @@
   function timeSheet(n) { const c = db.set.n[n]; sheet('<h2>' + ALN.find(x => x[0] === n)[1] + '</h2><label class="f">시각<input class="in" type="time" id="tm" value="' + two(c.h) + ':' + two(c.m) + '"></label>' + btns(B('time-save', '저장', 'go', 'data-n="' + n + '"'), B('shut', '닫기', 'line'))); }
   function hcSheet() {
     const w = !stat.samsung ? '<p class="bad">이 폰에 삼성헬스 앱이 없어요.</p>' : '';
-    sheet('<h2>삼성헬스 잇기</h2>' + w + '<p><b>1.</b> 삼성헬스에서 오른쪽 위 점 세 개, 설정, 헬스 커넥트, 앱 권한, <b>Samsung Health</b> 순서로 들어가 <b>모두 허용</b>해 주세요.</p>' + B('req', '삼성헬스 열기', 'wide', 'data-w="samsung"') + '<p style="margin-top:14px"><b>2.</b> 이 앱이 걸음과 운동 기록을 읽게 허용해 주세요.</p>' + B('req', stat.hcOk ? '권한 다시 보기' : '읽기 허용하기', 'go wide', 'data-w="' + (stat.hcOk ? 'hcset' : 'hc') + '"') + '<p class="sub" style="margin-top:12px">삼성헬스는 앱을 열 때 기록을 넘겨줘요. 숫자가 안 바뀌면 삼성헬스를 한 번 열었다 돌아오세요.</p>' + B('shut', '닫기', 'line wide'));
+    sheet('<h2>삼성헬스 잇기</h2>' + w + '<p><b>1.</b> 삼성헬스에서 오른쪽 위 점 세 개, 설정, 헬스 커넥트, 앱 권한, <b>Samsung Health</b> 순서로 들어가 <b>모두 허용</b>해 주세요.</p>' + B('req', '삼성헬스 열기', 'wide', 'data-w="samsung"') + '<p style="margin-top:14px"><b>2.</b> 이 앱이 걸음과 운동 기록을 읽게 허용해 주세요.</p>' + B('req', stat.hcOk ? '권한 다시 보기' : '읽기 허용하기', 'go wide', 'data-w="' + (stat.hcOk ? 'hcset' : 'hc') + '"') + '<p class="sub" style="margin-top:12px">걸음은 저절로 넘어오는데, 늦을 때가 있어요. 처음 허용한 뒤에는 하루 넘게 걸리기도 해요. 안 바뀌면 삼성헬스를 한 번 열었다 돌아오세요. 매일 열지 않아도 지난 7일 치는 나중에 채워요.</p>' + B('shut', '닫기', 'line wide'));
   }
   function testSheet() { const f = C.STR.push[db.str.push]; sheet('<h2>체력 재기</h2><p>바닥 팔굽혀펴기를 자세가 무너지기 전까지 몇 개 할 수 있는지 적어요. 4주마다 한 번이면 돼요.</p><label class="f">바닥 팔굽혀펴기</label>' + stepper('tp', (db.tests.slice(-1)[0] || {}).push || 5, '개', 0, 80, 1) + '<p class="sub" style="margin-top:10px">지금 하는 단계는 ' + f.name + ' ' + f.n + '개예요. 이 값으로 단계가 바뀌지는 않아요.</p>' + btns(B('test-save', '적기', 'go'), B('shut', '닫기', 'line'))); }
   function restore(txt, label) {
@@ -596,7 +604,7 @@
     const S = [
       () => '<h1>밖에 나가서 걷고,<br>사진 한 장 찍으면 출석이에요</h1><div style="position:relative;height:188px;margin:18px -18px 14px;overflow:hidden">' + R.scene('sun', 'day', true) + '<div style="position:absolute;left:50%;bottom:26px;margin-left:-56px;width:112px">' + R.ball('done') + '</div></div><ul><li>목표는 시간이 아니라 거리(km)예요.</li><li>날씨가 나쁘면 실내에서 걷거나 다른 날로 나눠요.</li><li>삼성헬스 걸음과 날마다 견줘요.</li></ul>',
       () => '<h1>몸에 맞게 시작할게요</h1><p class="sub" style="margin-top:6px">어림값이면 돼요. 이 폰 안에만 있어요.</p><label class="f">키</label>' + stepper('h', o.h, 'cm', 130, 210, 1) + '<label class="f">몸무게</label>' + stepper('w', o.w, 'kg', 35, 200, 1) + '<label class="f">바닥 팔굽혀펴기를 몇 개 할 수 있나요?</label>' + stepper('p', o.p, '개', 0, 60, 1) + '<label class="f">걷거나 뛸 때 가슴이 아프거나 어지러운 적이 있나요?</label><div class="opts c2" style="margin-top:6px"><button class="opt" aria-pressed="' + (o.hurt === false) + '" data-act="ob-h" data-v="0">없어요</button><button class="opt" aria-pressed="' + (o.hurt === true) + '" data-act="ob-h" data-v="1">있어요</button></div>' + (o.hurt ? '<p class="bad" style="margin-top:8px">운동을 시작하기 전에 병원에서 먼저 확인받는 게 좋아요. 그때까지는 1km를 천천히 걸어요.</p>' : ''),
-      () => '<h1>하루에 얼마나 걸을까요?</h1><p style="margin-top:8px">2.0km는 빠르게 걸어 25분쯤이에요. 잘 채우면 주마다 조금씩 늘어요.</p><div class="opts c3">' + [1, 2, 4].map(i => '<button class="opt" aria-pressed="' + (o.lv === i) + '" data-act="ob-lv" data-v="' + i + '">' + C.km1(C.LADDER[i]) + 'km<small>' + { 1: '가볍게', 2: '보통', 4: '넉넉히' }[i] + '</small></button>').join('') + '</div><h3>이 거리와 따로</h3><p>하루 동안 걸은 걸 모두 더해 4.0km도 채워요. 학교에 오가고 5분 산책한 것까지 다 들어가요.</p><h3>월, 수, 금은 맨몸운동</h3><p>팔굽혀펴기, 스쿼트, 플랭크를 15분쯤 해요. ' + C.STR.push[C.pushStart(o.p)].name + ' ' + C.STR.push[C.pushStart(o.p)].n + '개씩부터예요.</p><h3>토요일은 쉬는 날</h3><p>빠진 날이 있으면 토요일에 하나를 채울 수 있어요.</p>',
+      () => '<h1>하루에 얼마나 걸을까요?</h1><p style="margin-top:8px">2.0km는 빠르게 걸어 25분쯤이에요. 잘 채우면 주마다 조금씩 늘어요.</p><div class="opts c3">' + [1, 2, 4].map(i => '<button class="opt" aria-pressed="' + (o.lv === i) + '" data-act="ob-lv" data-v="' + i + '">' + C.km1(C.LADDER[i]) + 'km<small>' + { 1: '가볍게', 2: '보통', 4: '넉넉히' }[i] + '</small></button>').join('') + '</div><h3>하루 전체는 4.0km</h3><p>위에서 고른 운동 거리에, 학교에 오가고 5분 산책한 것까지 모두 더한 거리예요.</p><h3>월, 수, 금은 맨몸운동</h3><p>팔굽혀펴기, 스쿼트, 플랭크를 15분쯤 해요. ' + C.STR.push[C.pushStart(o.p)].name + ' ' + C.STR.push[C.pushStart(o.p)].n + '개씩부터예요.</p><h3>토요일은 쉬는 날</h3><p>빠진 날이 있으면 토요일에 하나를 채울 수 있어요.</p>',
       () => '<h1>권한 세 가지가 필요해요</h1><div class="list" style="margin-top:14px">' + [['loc', '위치', '걷는 동안 거리를 재요'], ['step', '신체 활동', '걸음을 세요'], ['notif', '알림', '나갈 시간을 알려 줘요']].map(x => '<button class="li" data-act="req" data-w="' + x[0] + '"><div class="m"><b>' + x[1] + '</b><span class="sub">' + x[2] + '</span></div><span class="val' + (stat[x[0]] ? '' : ' bad') + '">' + (stat[x[0]] ? '켜짐' : '켜기') + '</span></button>').join('') + '</div><p class="sub" style="margin-top:12px">위치는 <b>앱 사용 중에만 허용</b>과 <b>정확한 위치</b>로 골라 주세요.</p>',
       () => '<h1>삼성헬스와 이어 둘까요?</h1><p style="margin-top:8px">이 앱이 센 걸음과 삼성헬스 걸음을 날마다 견줘요. 나중에 설정에서 해도 돼요.</p><p style="margin-top:16px"><b>1.</b> 삼성헬스 설정의 헬스 커넥트, 앱 권한, <b>Samsung Health</b>에서 <b>모두 허용</b>해요.</p>' + B('req', '삼성헬스 열기', 'line wide', 'data-w="samsung" style="width:100%;margin-top:8px"') + '<p style="margin-top:16px"><b>2.</b> 이 앱이 읽게 허용해요.</p>' + B('req', stat.hcOk ? '허용했어요' : '읽기 허용하기', (stat.hcOk ? 'line' : 'sign') + ' wide', 'data-w="hc" style="width:100%;margin-top:8px"' + (stat.hcOk || !stat.hc ? ' disabled' : '')) + (stat.sdk && !stat.hc ? '<p class="sub" style="margin-top:8px">이 폰은 안드로이드 14보다 낮아서 헬스 커넥트를 못 써요. 앱이 센 걸음만 써요.</p>' : '')
     ];
@@ -650,6 +658,8 @@
     'ob-next': () => { obRead(); const o = tmp.ob; if (o.i === 1 && o.hurt == null) { toast('마지막 질문에 답해 주세요'); return; } if (o.i === 4) { obDone(); return; } if (o.i === 1 && o.hurt) o.lv = 1; o.i++; stat = json(call('status'), stat) || {}; onboard(); }, 'ob-back': () => { obRead(); tmp.ob.i--; onboard(); }, 'ob-h': b => { obRead(); tmp.ob.hurt = b.dataset.v === '1'; const y = $('#page').scrollTop; onboard(); $('#page').scrollTop = y; }, 'ob-lv': b => { tmp.ob.lv = +b.dataset.v; onboard(); }
   };
   document.addEventListener('click', ev => { const b = ev.target.closest('[data-act]'); if (!b || b.disabled) return; $('#toast').classList.remove('on'); const f = ACT[b.dataset.act]; if (f) { ev.preventDefault(); f(b); } });
+  let past = false;
+  $('#view').addEventListener('scroll', () => { if (tab !== 'home' || isOpen('#walk') || isOpen('#page')) return; const p = $('#view').scrollTop > 330; if (p !== past) { past = p; if (p) bars(''); else bars(R.skyColor(sky(), tod()), tod() !== 'night'); } }, { passive: true });
   document.addEventListener('change', ev => { if (tmp.sc && ev.target.type === 'date') { schedRead(); schedSheet(); } });
 
   /* ---------- 폰이 알려 주는 일 ---------- */

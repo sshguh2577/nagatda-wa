@@ -21,7 +21,8 @@ import java.time.ZoneId;
 
 /**
  * 폰 걸음 센서로 하루 걸음을 따로 센다(삼성헬스와 견주려고).
- * 센서는 폰이 켜진 뒤부터의 총 걸음만 알려 주므로, 알림 때와 앱을 열 때, 새벽 4시에 값을 적어 두고 그 차이를 하루 걸음으로 친다.
+ * 센서는 폰이 켜진 뒤부터의 총 걸음만 알려 주므로, 알림 때와 앱을 열 때, 0시와 새벽 4시에 값을 적어 두고 그 차이를 하루 걸음으로 친다.
+ * 출석은 새벽 4시에 바뀌는 하루(n), 삼성헬스와 견줄 때는 달력 날짜(c)로 센 값을 쓴다.
  */
 final class Steps {
     private static final String FILE = "steps.json";
@@ -43,7 +44,7 @@ final class Steps {
         }
     }
 
-    /** {"2026-12-28":{"n":5120,"p":1}} p = 중간에 빈 구간이 있어 정확하지 않음 */
+    /** {"2026-12-28":{"n":5120,"p":1,"c":5300,"cp":1}} p, cp = 중간에 빈 구간이 있어 정확하지 않음 */
     static String days(Context c) {
         JSONObject d = load(c).optJSONObject("days");
         return d == null ? "{}" : d.toString();
@@ -97,10 +98,21 @@ final class Steps {
                     LocalDate a = day(t), b = day(now);
                     boolean cross = !a.equals(b);
                     boolean early = cross && a.plusDays(1).equals(b) && LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault()).getHour() < 7;
-                    put(days, early ? a : b, d, cross && !early || !same);
-                    if (cross && !early) put(days, a, 0, true);
+                    put(days, early ? a : b, "n", "p", d, cross && !early || !same);
+                    if (cross && !early) put(days, a, "n", "p", 0, true);
+                    // 달력 날짜: 자정 알람이 10분 안에 울렸으면 앞날 걸음으로 친다. 더 늦었으면 두 날 다 정확하지 않다
+                    LocalDate ca = date(t), cb = date(now);
+                    LocalDateTime ln = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), ZoneId.systemDefault());
+                    boolean cc = !ca.equals(cb), next = cc && ca.plusDays(1).equals(cb);
+                    int min = ln.getHour() * 60 + ln.getMinute();
+                    boolean late = cc && !(next && min <= 10);
+                    JSONObject had = days.optJSONObject(cb.toString());
+                    boolean start = !cc && (had == null || !had.has("c")); // 낮에 처음 세기 시작한 날
+                    put(days, next && min <= 90 ? ca : cb, "c", "cp", d, late || start || !same);
+                    if (cc) put(days, next && min <= 90 ? cb : ca, "c", "cp", 0, late);
                 } else if (t == 0) {
-                    put(days, day(now), 0, true); // 처음 깐 날은 깐 뒤의 걸음만 안다
+                    put(days, day(now), "n", "p", 0, true); // 처음 깐 날은 깐 뒤의 걸음만 안다
+                    put(days, date(now), "c", "cp", 0, true);
                 }
                 String old = day(now).minusDays(60).toString();
                 java.util.List<String> drop = new java.util.ArrayList<>();
@@ -120,15 +132,19 @@ final class Steps {
         }
     }
 
-    private static void put(JSONObject days, LocalDate k, double d, boolean partial) throws Exception {
+    private static LocalDate date(long ms) {
+        return LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault()).toLocalDate();
+    }
+
+    private static void put(JSONObject days, LocalDate k, String name, String flag, double d, boolean partial) throws Exception {
         JSONObject o = days.optJSONObject(k.toString());
         if (o == null) o = new JSONObject();
-        o.put("n", o.optInt("n") + (int) Math.round(Math.max(0, d)));
-        if (partial) o.put("p", 1);
+        o.put(name, o.optInt(name) + (int) Math.round(Math.max(0, d)));
+        if (partial) o.put(flag, 1);
         days.put(k.toString(), o);
     }
 
-    /** 새벽 4시마다 하루를 나눈다. */
+    /** 0시와 새벽 4시마다 하루를 나눈다. */
     static void schedule(Context c) {
         AlarmManager am = c.getSystemService(AlarmManager.class);
         if (am == null) return;
@@ -136,7 +152,7 @@ final class Steps {
         i.setAction("kr.nagatda.app.STEPS");
         PendingIntent p = PendingIntent.getBroadcast(c, 2, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         LocalDateTime n = LocalDateTime.now(), t = n.toLocalDate().atTime(4, 0);
-        if (!t.isAfter(n)) t = t.plusDays(1);
+        if (!t.isAfter(n)) t = n.toLocalDate().plusDays(1).atTime(0, 0, 5);
         long at = t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
         try {
             if (Reminders.canExact(c)) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, p);
