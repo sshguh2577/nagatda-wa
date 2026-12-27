@@ -44,7 +44,7 @@
         restDow: 6, strDows: [1, 3, 5], meals: null, dawn: false, region: 'mokpo', noodleMax: 1, breaks: 2,
         n: { morning: { on: true, h: 7, m: 45 }, b1: { on: true, h: 12, m: 45 }, b2: { on: true, h: 15, m: 30 }, evening: { on: true, h: 17, m: 0 }, night: { on: true, h: 21, m: 0 }, thu: { on: true, h: 20, m: 0 }, fri: { on: true, h: 19, m: 0 } }
       },
-      weeks: {}, days: {}, sessions: [], sched: [], str: { push: 0, squat: 0, plank: 0, ok: {}, ng: {}, log: [] }, tests: [], meta: {}
+      weeks: {}, days: {}, sessions: [], sched: [], str: { push: 0, squat: 0, plank: 0, ok: {}, ng: {}, log: [] }, tests: [], wlog: [], meta: {}
     };
   }
   // 예전 기록에 없는 칸을 채운다
@@ -53,7 +53,7 @@
     o.me = Object.assign({}, f.me, o.me); o.set = Object.assign({}, f.set, o.set);
     o.set.n = Object.assign({}, f.set.n, o.set.n); o.str = Object.assign({}, f.str, o.str); o.meta = o.meta || {};
     ['weeks', 'days'].forEach(k => { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; });
-    ['sessions', 'sched', 'tests'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; });
+    ['sessions', 'sched', 'tests', 'wlog'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; });
     return o;
   }
 
@@ -96,6 +96,26 @@
   ];
   const act = id => ACTS.find(a => a.id === id) || ACTS[ACTS.length - 1];
   const eqKm = (id, min, eff) => r1(act(id).met[clamp(eff, 0, 2)] * (min / 60) / 0.76); // 걷기 1km = 3.8 MET로 12분 = 0.76
+
+  /* ---------- 식사 ---------- */
+  const SLOT = ['b', 'l', 'd'];
+  const MEAL_GOOD = { rice: 1, mix: 1, noodle: 1 }; // 제대로 먹은 끼니로 치는 것
+  const NEED_GOOD = 2; // 하루에 제대로 먹을 끼니
+  // 그날 식사를 채웠는지: 세 끼를 다 적고, 두 끼는 제대로 먹고, 면이나 배달은 한 주에 정한 횟수까지
+  function mealState(db, k) {
+    const m = (db.days[k] || {}).meals || {}, v = SLOT.map(s => m[s]).filter(Boolean), o = { n: v.length, good: v.filter(x => MEAL_GOOD[x]).length, noodle: 0 };
+    weekKeys(weekStart(k)).forEach(d => { if (d <= k) { const q = (db.days[d] || {}).meals || {}; SLOT.forEach(s => { if (q[s] === 'noodle') o.noodle++; }); } });
+    o.over = v.indexOf('noodle') >= 0 && o.noodle > db.set.noodleMax;
+    o.ok = o.n === SLOT.length && o.good >= NEED_GOOD && !o.over;
+    return o;
+  }
+  // 몸무게가 바뀌는 빠르기로 밥 양을 정한다. 3주 넘게 재야 판단하고, 살을 뺄 필요가 없는 몸이면 줄이지 않는다
+  function riceAdvice(db, nowKey) {
+    const L = (db.wlog || []).filter(x => x.key >= addDays(nowKey, -42) && x.key <= nowKey).sort((a, b) => (a.key < b.key ? -1 : 1)), a = L[0], b = L[L.length - 1], wk = L.length > 1 ? diffDays(a.key, b.key) / 7 : 0;
+    if (wk < 3) return { rice: 1, st: '' };
+    const rate = r2((a.w - b.w) / a.w / wk * 100), bmi = db.me.h > 100 ? b.w / Math.pow(db.me.h / 100, 2) : 0;
+    return { rice: rate < 0.1 && bmi >= 25 ? 0.67 : 1, st: rate > 1 ? 'fast' : rate < 0.1 ? 'same' : 'good', rate: rate, from: a, to: b };
+  }
 
   /* ---------- 한 주의 목표 ---------- */
   const weekOf = (db, k) => db.weeks[weekStart(k)] || null;
@@ -183,7 +203,11 @@
         else e.st = 'miss';
       } else if (rest) e.st = k === nowKey ? 'rest' : 'rest';
       else e.st = k === nowKey ? 'today' : 'miss';
-      e.full = attended && !rest && o.ex >= goal - 0.02 && (!e.strNeed || o.str) && (o.walk == null || o.walk >= e.total - 0.05);
+      // 하루를 채우는 네 가지. 실내로 하라는 날씨였으면 거리는 1km까지만 본다
+      const bad = o.ss.some(s => s.wx && s.wx.st === 'in');
+      e.meal = mealState(db, k);
+      e.fill = { ex: o.ex >= (bad ? FLOOR_KM : goal) - 0.02, walk: bad || (o.walk == null ? o.km : o.walk) >= e.total - 0.05, str: !e.strNeed || o.str, meal: e.meal.ok };
+      e.full = attended && !rest && e.fill.ex && (e.fill.walk || o.walk == null) && e.fill.str && e.fill.meal;
       if (e.st === 'miss') misses.push(k);
       out[k] = e;
     });
@@ -232,7 +256,7 @@
 
   // 한 주 합계
   function weekSum(db, wk, nowKey) {
-    const w = weekFull(db, wk, nowKey), r = { goal: 0, done: 0, att: 0, active: 0, floors: w.floors, runKm: 0, brk: 0, str: 0, strNeed: 0, totOk: 0, totDays: 0, pain: false, noodle: 0, w: w };
+    const w = weekFull(db, wk, nowKey), r = { goal: 0, done: 0, att: 0, active: 0, floors: w.floors, runKm: 0, brk: 0, str: 0, strNeed: 0, totOk: 0, totDays: 0, pain: false, noodle: 0, mealOk: 0, more: 0, full: 0, w: w };
     w.days.forEach(e => {
       if (e.st === 'before') return;
       const off = e.x && e.x.type !== undefined;
@@ -241,8 +265,9 @@
       if (DONE[e.st]) r.att++;
       if (e.x && e.x.type === 'sick') r.pain = true;
       if (e.key < nowKey && e.o.walk != null) { r.totDays++; if (e.o.walk >= e.total - 0.05) r.totOk++; }
-      const m = e.o.d.meals || {};
-      Object.keys(m).forEach(s => { if (m[s] === 'noodle') r.noodle++; });
+      const m = e.o.d.meals || {}, mx = e.o.d.mx || {};
+      Object.keys(m).forEach(s => { if (m[s] === 'noodle') r.noodle++; if (mx[s]) r.more++; });
+      if (e.key <= nowKey) { if (e.meal.ok) r.mealOk++; if (e.full) r.full++; }
     });
     r.goal = r1(r.goal); r.done = r2(r.done); r.runKm = r2(r.runKm);
     return r;
@@ -358,18 +383,31 @@
   /* ---------- 맨몸운동 ---------- */
   const PUSH_AT = [['desk', '책상 짚고', 41], ['knee', '무릎 대고', 49], ['low', '30cm 높이 짚고', 55], ['floor', '바닥에서', 64]]; // 손에 실리는 무게(몸무게의 %)
   const PUSH = []; PUSH_AT.forEach(a => [6, 8, 10].concat(a[0] === 'floor' ? [12, 15] : []).forEach(n => PUSH.push({ at: a[0], name: a[1], pct: a[2], n: n, sets: 3 })));
-  const SQUAT = [8, 10, 12, 15, 18, 20].map(n => ({ n: n, sets: 3 }));
-  const PLANK = [15, 20, 25, 30, 40, 50, 60].map(n => ({ n: n, sets: 3 }));
+  const steps3 = (at, name, ns) => ns.map(n => ({ at: at, name: name, n: n, sets: 3 }));
+  const SQUAT = steps3('chair', '의자에 닿기', [8, 10, 12, 15, 20]).concat(steps3('free', '의자 없이', [10, 12, 15, 20]));
+  const PLANK = steps3('knee', '무릎 대고', [20, 30, 40]).concat(steps3('toe', '발끝으로', [15, 20, 30, 40, 50, 60]));
   const STR = { push: PUSH, squat: SQUAT, plank: PLANK };
-  const STR_NAME = { push: '팔굽혀펴기', squat: '의자 스쿼트', plank: '무릎 플랭크' };
-  function pushStart(max) { return max >= 20 ? 9 : max >= 10 ? 6 : 0; }
+  const STR_NAME = { push: '팔굽혀펴기', squat: '스쿼트', plank: '플랭크' };
+  // 바닥에서 몇 개 하는지로 시작 칸을 정한다. 첫 세트를 마쳤을 때 3~6개쯤 더 할 수 있는 자리다(무게 비율과 반복 횟수로 어림)
+  function pushStart(max) { const T = [[20, 13], [17, 12], [14, 11], [12, 10], [10, 9], [8, 8], [6, 7], [5, 6], [3, 5], [1, 3], [0, 2]]; return T.find(t => (max || 0) >= t[0])[1]; }
+  function strStart(max) { return { push: pushStart(max), squat: max >= 10 ? 2 : max >= 3 ? 1 : 0, plank: max >= 10 ? 4 : max >= 5 ? 3 : max >= 1 ? 1 : 0 }; }
+  // 예전 판은 바닥에서 몇 개를 하든 책상부터 시작하게 했다. 한 번만 맞는 자리로 올린다
+  function fixStr(db) {
+    if (db.meta.sv >= 1) return false;
+    db.meta.sv = 1;
+    const t = db.tests[db.tests.length - 1]; if (!t) return false;
+    const a = strStart(t.push); let ch = false;
+    ['push', 'squat', 'plank'].forEach(x => { if ((db.str[x] || 0) < a[x]) { db.str[x] = a[x]; ch = true; } });
+    if (ch) { db.str.ok = {}; db.str.ng = {}; }
+    return ch;
+  }
   // got = 세트마다 한 양, spare = 더 할 수 있었던 정도(0: 0~1개, 1: 2~3개, 2: 4개 넘게)
   function strNext(str, ex, got, spare, hurt) {
     const list = STR[ex], i = clamp(str[ex] || 0, 0, list.length - 1), t = list[i], hit = got.length >= t.sets && got.every(x => x >= t.n);
     str.ok = str.ok || {}; str.ng = str.ng || {};
     if (hurt) { str.ok[ex] = 0; str.ng[ex] = 0; return 'hurt'; }
     if (hit && spare >= 1) {
-      str.ng[ex] = 0; str.ok[ex] = (str.ok[ex] || 0) + 1;
+      str.ng[ex] = 0; str.ok[ex] = (str.ok[ex] || 0) + spare; // 2~3개 남으면 두 번 이어서, 4개 넘게 남으면 바로 올린다
       if (str.ok[ex] >= 2) { str.ok[ex] = 0; if (i < list.length - 1) { str[ex] = i + 1; return 'up'; } }
       return 'good';
     }
@@ -397,6 +435,7 @@
       if (rest) {
         const missed = w.days.some(y => y.st === 'wait' || y.st === 'miss');
         if (!done && missed) put('m', k, n.morning, '오늘은 보충할 수 있는 날이에요', '이번 주에 빠진 날 하나를 오늘 채울 수 있어요.', 'home', sun(wd, k, db));
+        if (e.meal.n < 3) put('f', k, n.night, '오늘 먹은 걸 적어 주세요', '쉬는 날에도 세 끼를 적으면 이번 주 식사에 들어가요.', 'meal');
         continue;
       }
       const two = prev && (prev.st === 'miss' || prev.st === 'pass' || prev.st === 'wait');
@@ -405,6 +444,10 @@
         put('m', k, n.morning, two ? '어제 쉬었으니 오늘은 1km만 나가요' : '나갈 시간이에요', '오늘 운동은 ' + km1(goal) + 'km예요. ' + km1(e.need) + 'km를 넘기고 사진을 찍으면 출석이에요.' + sky, 'home', sun(wd, k, db));
         put('e', k, n.evening, '저녁에 나갈 기회가 남았어요', '오늘 ' + (k === nk && e.o.ex > 0 ? km1(e.o.ex) + 'km 걸었어요. ' : '') + km1(e.need) + 'km를 넘기면 출석이에요.', 'home');
         put('n', k, n.night, two ? '이틀 연속은 비우지 말아요' : '오늘 출석이 아직이에요', '1km는 12분쯤이에요. 밖이 안 좋으면 실내 걷기로 해도 돼요.', 'home');
+      }
+      else {
+        const L = []; if (e.strNeed && !e.o.str) L.push('맨몸운동 15분'); if (e.meal.n < 3) L.push('식사 적기');
+        if (L.length) put('f', k, n.night, '오늘 하루가 거의 찼어요', '남은 것: ' + L.join(', '), e.meal.n < 3 ? 'meal' : 'home');
       }
       const b = k === nk ? e.o.brk : 0;
       if (b < 1) put('b1', k, n.b1, '5분만 걷고 올까요?', '점심 뒤가 가장 밝고 따뜻해요.', 'brk');
@@ -432,9 +475,9 @@
       if (e.x && e.x.type === 'busy') bits.push('외부 일정: ' + (e.x.why || '이유 없음') + (isPre(e.x, e.key) ? '' : ' (당일 등록)'));
       const fl = []; e.o.ss.forEach(x => x.flags.forEach(f => { if (FLAG[f] && fl.indexOf(FLAG[f]) < 0) fl.push(FLAG[f]); }));
       if (fl.length) bits.push('확인할 것: ' + fl.join(', '));
-      L.push(DOW[dow(e.key)] + ' ' + (ST_NAME[e.st] || '') + (e.full ? ' (목표까지)' : '') + (bits.length ? ' · ' + bits.join(', ') : ''));
+      L.push(DOW[dow(e.key)] + ' ' + (ST_NAME[e.st] || '') + (e.full ? ' (꽉 참)' : '') + (bits.length ? ' · ' + bits.join(', ') : ''));
     });
-    if (s.noodle) L.push('면·배달 ' + s.noodle + '번');
+    L.push('식사를 채운 날 ' + s.mealOk + '일, 네 가지를 다 한 날 ' + s.full + '일' + (s.noodle ? ', 면·배달 ' + s.noodle + '번' : '') + (s.more ? ', 정량보다 많이 ' + s.more + '끼' : ''));
     return L.join('\n');
   }
   const FLAG = { fast: '걸음에 비해 너무 멀리 감', weak: 'GPS가 끊김', nogps: '위치를 못 잡음', nostep: '걸음이 안 잡힘', ride: '차처럼 빠른 구간', mock: '가짜 위치', clock: '폰 시계가 다름', cut: '중간에 끊김', sh: '삼성헬스 걸음과 많이 다름' };
@@ -442,7 +485,7 @@
   root.NCore = {
     HOUR, MIN, DAY, DSH, DOW, LADDER, TOTALS, FLOOR_KM, FLOOR_MAX, ADD_MAX, EXT_STEPS, SAME_DAY_MAX, NEAR_M, ACTS, STR, STR_NAME, PUSH_AT, ST_NAME, FLAG, DONE,
     keyOf, addDays, dow, dayStart, weekStart, weekKeys, diffDays, label, at, km1, r1, r2, clamp, fresh, normalize, stride, learnStride, judge, kcal, act, eqKm, goalKm, totalKm, isRest, isStr, rollWeeks,
-    schedOf, isPre, sameDayUsed, raw, week: weekFull, dayOf, streak, weekSum, plan, stageNow, stageDays, stagesOnly, ham, similar, checkPhoto, pushStart, strNext, alarms, report
+    schedOf, isPre, sameDayUsed, raw, week: weekFull, dayOf, streak, weekSum, plan, stageNow, stageDays, stagesOnly, ham, similar, checkPhoto, pushStart, strStart, fixStr, strNext, SLOT, mealState, riceAdvice, alarms, report
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.NCore;
 })(typeof window !== 'undefined' ? window : globalThis);

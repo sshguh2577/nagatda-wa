@@ -93,5 +93,16 @@
       '<rect class="sr" x="3" y="8" width="38" height="28" rx="5"' + (soft ? ' stroke-dasharray="4 3"' : '') + '/>' + (full ? '<rect class="sf" x="6" y="11" width="32" height="22" rx="3"/>' : '') +
       '<text class="st" x="22" y="27.500" text-anchor="middle" font-size="' + (w.length > 2 ? 12 : 13.5) + '">' + w + '</text></g></svg>';
   }
-  window.NArt = { scene: scene, far: far, ball: ball, skyColor: skyColor, ICON: ICON, stamp: stamp };
+  // 학식 식판: 한 끼 정량
+  function tray() {
+    const pit = (x, y, w, h) => '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="11" fill="#EEF2F3"/>', T = (x, y, t) => '<text x="' + x + '" y="' + y + '" text-anchor="middle" font-size="13" font-weight="700" fill="#1B2023">' + t + '</text>';
+    return '<svg viewBox="0 0 320 196" role="img" aria-label="식판 그림. 밥 한 공기, 국, 고기나 생선 손바닥만큼, 채소 반찬 두 접시"><rect x="2" y="2" width="316" height="192" rx="20" fill="#B4C0C6"/>' +
+      pit(12, 12, 94, 76) + pit(113, 12, 94, 76) + pit(214, 12, 94, 76) + pit(12, 96, 144, 88) + pit(164, 96, 144, 88) +
+      '<g fill="#3E9B57"><circle cx="42" cy="40" r="11"/><circle cx="56" cy="33" r="12"/><circle cx="70" cy="42" r="11"/><circle cx="55" cy="47" r="10"/></g><g fill="#2F7E45"><circle cx="46" cy="36" r="3"/><circle cx="60" cy="42" r="3"/><circle cx="68" cy="37" r="3"/></g>' + T(59, 80, '채소 한 접시') +
+      '<path d="M128,40q14-19 40-13q20,5 22,15q-6,16-30,16q-26,0-32-18z" fill="#B8683A"/><path d="M140,37l10,14M154,32l11,18M169,32l9,15" stroke="#8E4A24" stroke-width="3" stroke-linecap="round"/>' + T(160, 80, '손바닥만큼') +
+      '<path d="M236,48q2-20 18-22q-2,12 6,22zM252,50q8-20 24-18q-6,10-4,18z" fill="#D2512F"/><path d="M243,49q4-8 9-14M262,49q5-8 9-11" stroke="#F3D9A0" stroke-width="2.4" fill="none" stroke-linecap="round"/>' + T(261, 80, '채소 한 접시') +
+      '<path d="M44,150q2-34 40-34t40,34q-12,8-40,8t-40-8z" fill="#fff" stroke="#CDD6DA" stroke-width="1.500"/><g stroke="#CDD6DA" stroke-width="2.200" stroke-linecap="round"><path d="M66,132l5,2M82,126l5-1M98,134l4,3M74,144l5,1M92,146l5-2M108,146l3,2M58,146l4-1"/></g>' + T(84, 177, '밥 한 공기') +
+      '<ellipse cx="236" cy="134" rx="50" ry="23" fill="#D9A55B"/><g fill="#F5EBD6"><rect x="212" y="122" width="14" height="11" rx="2"/><rect x="238" y="132" width="14" height="11" rx="2"/><rect x="254" y="121" width="13" height="10" rx="2"/></g><path d="M222,142q6,4 11,1M232,122q6-3 10,1" stroke="#3E9B57" stroke-width="3" fill="none" stroke-linecap="round"/>' + T(236, 177, '국은 건더기') + '</svg>';
+  }
+  window.NArt = { tray: tray, scene: scene, far: far, ball: ball, skyColor: skyColor, ICON: ICON, stamp: stamp };
 })();

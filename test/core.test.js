@@ -106,16 +106,49 @@ d.days['2026-12-28'].other[0].proof = ''; eq(st(d, '2026-12-28', '2026-12-28'), 
 let s = { push: 0, ok: {}, ng: {} };
 eq([N.strNext(s, 'push', [6, 6, 6], 1), N.strNext(s, 'push', [6, 6, 6], 2), s.push], ['good', 'up', 1], '두 번 여유 있게 채우면 올림');
 eq([N.strNext(s, 'push', [8, 7, 5], 0), N.strNext(s, 'push', [8, 6, 5], 0), s.push], ['retry', 'down', 0], '두 번 못 채우면 내림');
-eq(N.STR.push[N.pushStart(5)].at + N.STR.push[N.pushStart(5)].n, 'desk6', '바닥 5개면 책상 6개부터');
+eq([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 17, 20, 40].map(n => { const t = N.STR.push[N.pushStart(n)]; return t.at + t.n; }), ['desk10', 'knee6', 'knee6', 'knee10', 'knee10', 'low6', 'low8', 'low8', 'low10', 'low10', 'floor6', 'floor8', 'floor10', 'floor12', 'floor15', 'floor15'], '바닥 개수로 시작 칸 정하기');
+// 시작 칸에서 첫 세트를 마치면 3~6개쯤 남는다: 1회 최대 무게를 바닥(64%)과 바닥 개수로 어림해서 확인
+for (let n = 3; n <= 17; n++) { const t = N.STR.push[N.pushStart(n)], max = 64 * (1 + n / 30), left = 30 * (max / t.pct - 1) - t.n; if (left < 2.9 || left > 6.2) eq(left, '3~6', '바닥 ' + n + '개의 여유'); else ok++; }
+s = { push: 6, ok: {}, ng: {} }; eq([N.strNext(s, 'push', [6, 6, 6], 2), s.push], ['up', 7], '4개 넘게 남으면 바로 올림');
+s = { plank: 2, squat: 4, ok: {}, ng: {} }; eq([N.strNext(s, 'plank', [40, 40, 40], 2), N.STR.plank[s.plank].at + N.STR.plank[s.plank].n, N.strNext(s, 'squat', [20, 20, 20], 2), N.STR.squat[s.squat].at + N.STR.squat[s.squat].n], ['up', 'toe15', 'up', 'free10'], '다음 자세로 넘어감');
+s = { push: 13, ok: {}, ng: {} }; eq([N.strNext(s, 'push', [15, 15, 15], 2), s.push], ['good', 13], '맨 위 칸에서는 그대로');
+d = mk('2026-12-28'); d.tests = [{ key: '2026-12-28', push: 5 }]; eq([N.fixStr(d), d.str.push, d.str.squat, d.str.plank, N.fixStr(d)], [true, 6, 1, 3, false], '예전 판에서 온 사람은 한 번만 올림');
+d = mk('2026-12-28'); d.tests = [{ key: '2026-12-28', push: 5 }]; d.str.push = 9; N.fixStr(d); eq(d.str.push, 9, '더 높으면 안 내림');
+
+// 식사
+const meal = (d, k, b, l, n) => { (d.days[k] = d.days[k] || {}).meals = { b: b, l: l, d: n }; }, ms = (d, k) => { const q = N.mealState(d, k); return [q.n, q.good, q.over, q.ok]; };
+d = mk('2026-12-28'); meal(d, '2026-12-28', 'rice', 'rice', 'shake'); eq(ms(d, '2026-12-28'), [3, 2, false, true], '밥, 밥, 쉐이크');
+meal(d, '2026-12-29', 'rice', 'shake', 'shake'); eq(ms(d, '2026-12-29'), [3, 1, false, false], '쉐이크만 두 끼면 모자람');
+meal(d, '2026-12-29', 'rice', 'mix', 'shake'); eq(ms(d, '2026-12-29'), [3, 2, false, true], '곁들이면 됨');
+meal(d, '2026-12-30', 'none', 'noodle', 'rice'); eq(ms(d, '2026-12-30'), [3, 2, false, true], '첫 면은 됨');
+meal(d, '2026-12-31', 'rice', 'rice', 'noodle'); eq(ms(d, '2026-12-31'), [3, 3, true, false], '두 번째 면을 먹은 날은 못 채움');
+meal(d, '2027-01-01', 'rice', 'rice', 'rice'); eq(ms(d, '2027-01-01'), [3, 3, false, true], '그다음 날은 다시 됨'); eq(ms(d, '2026-12-30')[3], true, '먼저 먹은 날은 그대로');
+meal(d, '2027-01-03', 'noodle', 'rice', 'rice'); eq(ms(d, '2027-01-03')[3], true, '새 주에는 다시 한 번');
+d.days['2027-01-04'] = { meals: { b: 'rice' } }; eq(ms(d, '2027-01-04'), [1, 1, false, false], '덜 적음');
+// 네 가지를 다 하면 꽉 참. 식사는 출석에 영향이 없음
+d = mk('2026-12-28'); walk(d, '2026-12-28', 2.0); d.days['2026-12-28'] = { steps: { n: 6000 }, str: { done: true } };
+let e4 = N.dayOf(d, '2026-12-28', '2026-12-28'); eq([e4.st, e4.full, e4.fill], ['att', false, { ex: true, walk: true, str: true, meal: false }], '식사만 남음');
+meal(d, '2026-12-28', 'rice', 'rice', 'mix'); eq(N.dayOf(d, '2026-12-28', '2026-12-28').full, true, '꽉 참');
+meal(d, '2026-12-28', 'none', 'none', 'noodle'); eq([N.dayOf(d, '2026-12-28', '2026-12-28').full, st(d, '2026-12-28', '2026-12-29'), N.streak(d, '2026-12-28')], [false, 'att', 1], '어겨도 출석과 이어 가기는 그대로');
+eq([N.weekSum(d, '2026-12-27', '2026-12-29').mealOk, N.weekSum(d, '2026-12-27', '2026-12-29').full], [0, 0], '한 주 합계');
+// 실내로 하라는 날은 1km로 채움
+d = mk('2026-12-28'); walk(d, '2026-12-29', 1.0, { kind: 'in', wx: { st: 'in', why: ['눈'] } }); d.days['2026-12-29'] = { steps: { n: 1500 } }; meal(d, '2026-12-29', 'rice', 'rice', 'rice'); eq(N.dayOf(d, '2026-12-29', '2026-12-29').full, true, '실내로 하라는 날');
+// 몸무게와 밥 양
+d = mk('2026-12-28'); d.me = { h: 170, w: 90 }; const rice = (...w) => { d.wlog = w.map(x => ({ key: x[0], w: x[1] })); const q = N.riceAdvice(d, w[w.length - 1][0]); return [q.rice, q.st]; };
+eq(rice(['2026-12-28', 90]), [1, ''], '한 번으로는 모름'); eq(rice(['2026-12-28', 90], ['2027-01-11', 90]), [1, ''], '2주로는 모름');
+eq(rice(['2026-12-28', 90], ['2027-01-18', 90]), [0.67, 'same'], '3주 그대로면 줄임'); eq(rice(['2026-12-28', 90], ['2027-01-18', 88.5]), [1, 'good'], '알맞게 줄어듦'); eq(rice(['2026-12-28', 90], ['2027-01-18', 86]), [1, 'fast'], '너무 빠름');
+d.me.h = 190; eq(rice(['2026-12-28', 85], ['2027-01-18', 85]), [1, 'same'], '뺄 필요가 없는 몸이면 안 줄임');
 
 // 알림
 d = mk('2026-12-28');
 let al = N.alarms(d, T('2026-12-28', 6), { '2026-12-28': { st: 'go', rise: '2026-12-28T07:51' } });
 eq([al[0].id, new Date(al[0].at).toTimeString().slice(0, 5)], ['m2026-12-28', '07:56'], '해 뜨고 5분 뒤');
 eq(al.filter(a => a.id.endsWith('2026-12-28')).map(a => a.id.slice(0, 2)), ['m2', 'b1', 'b2', 'e2', 'n2'], '하루 다섯 번');
-walk(d, '2026-12-28', 2.0); d.days['2026-12-28'] = { str: { done: true } };
+walk(d, '2026-12-28', 2.0);
+al = N.alarms(d, T('2026-12-28', 10), null); eq(al.filter(a => a.id === 'f2026-12-28').map(a => [a.text, a.open]), [['남은 것: 맨몸운동 15분, 식사 적기', 'meal']], '출석한 뒤에는 남은 것만 밤에 한 번'); eq(al.some(a => a.id === 'e2026-12-28' || a.id === 'n2026-12-28'), false, '출석 재촉은 안 함');
+d.days['2026-12-28'] = { str: { done: true } }; meal(d, '2026-12-28', 'rice', 'rice', 'rice');
 al = N.alarms(d, T('2026-12-28', 10), null); eq(al.filter(a => a.id.endsWith('2026-12-28')).length, 0, '다 끝낸 날은 조용히');
 eq(al.some(a => a.id === 'w2026-12-31') && al.some(a => a.id === 'r2027-01-01'), true, '목요일, 금요일 점검');
-eq(al.filter(a => a.id.endsWith('2027-01-02')).length, 0, '빠진 날이 없으면 토요일은 조용히');
+eq(al.filter(a => a.id.endsWith('2027-01-02')).map(a => a.id), ['f2027-01-02'], '빠진 날이 없으면 토요일은 식사 적기만');
 console.log(N.report(d, '2026-12-27', '2026-12-30'));
 console.log('맞음 ' + ok + ', 틀림 ' + ng); process.exit(ng ? 1 : 0);
