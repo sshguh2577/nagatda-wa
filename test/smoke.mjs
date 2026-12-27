@@ -29,7 +29,10 @@ async function attach() {
   say('화면에 못 붙음'); return false;
 }
 const cdp = (method, params, ms = 60000) => new Promise((ok, no) => { const id = ++seq; wait.set(id, ok); ws.send(JSON.stringify({ id, method, params })); setTimeout(() => { if (wait.has(id)) { wait.delete(id); no(new Error('cdp ' + method + ' ' + JSON.stringify(params).slice(0, 160))); } }, ms); });
-async function js(e) { const r = await cdp('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }); if (r.result && r.result.exceptionDetails) say('JS 오류', r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description); return r.result && r.result.result ? r.result.result.value : undefined; }
+async function js(e, ms) { const r = await cdp('Runtime.evaluate', { expression: e, returnByValue: true, awaitPromise: true }, ms); if (r.result && r.result.exceptionDetails) say('JS 오류', r.result.exceptionDetails.exception && r.result.exceptionDetails.exception.description); return r.result && r.result.result ? r.result.result.value : undefined; }
+const why = () => sh('dumpsys activity exit-info ' + PKG).split('\n').filter(l => /reason=|description=|timestamp=/.test(l)).slice(0, 9).map(l => l.trim()).join(' | ');
+// 앱이 살아 있는지 보고, 아니면 까닭을 적고 다시 켠다
+async function alive(m) { if (ws && ws.readyState === 1 && await js('1', 4000).catch(() => 0)) return true; say('다시 켬', m, 'pid ' + sh('pidof ' + PKG), why()); sh('am start -W -n ' + PKG + '/.MainActivity'); return attach(); }
 const tap = s => js('(()=>{const e=document.querySelector(' + JSON.stringify(s) + ');if(!e)return false;e.click();return true})()');
 const until = async (e, n = 20) => { for (let i = 0; i < n; i++) { const v = await js(e); if (v) return v; await sleep(1000); } return false; };
 const db = () => js('JSON.stringify(__app.db)').then(s => JSON.parse(s));
@@ -62,9 +65,9 @@ async function main() {
   is(await until('!!__app.db.meta.wx', 30), '날씨 받음'); say('날씨', await js('JSON.stringify([__app.db.meta.wx&&__app.db.meta.wx.data.current, __app.db.meta.wx&&__app.db.meta.wx.data.pm25, NCore.stageNow(__app.db.meta.wx.data,Date.now()), Object.values(NCore.stageDays(__app.db.meta.wx.data)).map(d=>d.icon+d.st+d.lo+"~"+d.hi)])'));
   await sleep(1500); shot('04-home');
   // 헬스 커넥트: 새벽 4시로 하루를 나누는지
-  say('넣기', sh('am broadcast -n ' + PKG + '/.DebugSeed')); await sleep(4000); say(sh('logcat -d -s NagatdaSeed'));
+  say('넣기', sh('am broadcast -n ' + PKG + '/.DebugSeed')); await sleep(4000); say(sh('logcat -d -s NagatdaSeed')); await sleep(20000); await alive('헬스 읽기 앞');
   const y = new Date(Date.now() + 9 * 3600e3 - 86400e3).toISOString().slice(0, 10), yy = new Date(Date.now() + 9 * 3600e3 - 2 * 86400e3).toISOString().slice(0, 10);
-  let h = '', hs = Date.now(); for (let i = 0; i < 3 && !/"ok":true/.test(h || ''); i++) { if (i) await sleep(5000); h = await js('new Promise(r=>{setTimeout(()=>r(""),45000);const o=window.__native;window.__native=(e,a)=>{if(e==="health"){window.__native=o;r(a)}else o(e,a)};Android.health(JSON.stringify({from:"' + yy + '",windows:[[Date.now()-864e5,Date.now()]]}))})'); say('헬스 결과', h, Date.now() - hs + 'ms'); }
+  let h = '', hs = Date.now(); for (let i = 0; i < 3 && !/"ok":true/.test(h || ''); i++) { if (i) { await sleep(5000); await alive('헬스 다시'); } h = await js('new Promise(r=>{setTimeout(()=>r(""),45000);const o=window.__native;window.__native=(e,a)=>{if(e==="health"){window.__native=o;r(a)}else o(e,a)};Android.health(JSON.stringify({from:"' + yy + '",windows:[[Date.now()-864e5,Date.now()]]}))})').catch(e => String(e)); say('헬스 결과', h, Date.now() - hs + 'ms'); }
   { const o = JSON.parse(h || '{}'); is(o.ok, '헬스 커넥트 읽기'); is(o.days && o.days[y] && o.days[y].all === 3500, '어제 걸음 3500', o.days && o.days[y]); is(o.days && o.days[yy] && o.days[yy].all === 700, '새벽 2시 걸음은 그저께로', o.days && o.days[yy]); is((o.sessions || []).some(s => s.type === 'bike' && s.t1 - s.t0 === 2700000), '자전거 기록 읽기'); }
   // 낮 10시로 바꾼다: 하루 경계, 알림, 시계가 다른 것을 함께 본다
   sh('input keyevent 3'); sh('settings put global auto_time 0'); say('시각 바꾸기', sh('date 122810002026.00')); await sleep(1500); sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(2500); is(await js('__app.nk') === '2026-12-28', '날이 바뀜', await js('__app.nk'));
@@ -115,7 +118,8 @@ async function release() { // 서명한 설치 파일이 있으면 깔아서 켜
   adb('uninstall', PKG); const r = adb('install', 'out-release.apk'); is(/Success/.test(r), '서명한 파일 설치', r); sh('am start -W -n ' + PKG + '/.MainActivity'); await sleep(6000); is(/^\d+$/.test(sh('pidof ' + PKG)), '서명한 앱이 뜸'); shot('20-release'); say(sh('dumpsys package ' + PKG + ' | grep -E "versionCode|versionName|DEBUGGABLE" | head -5'));
 }
 try { await main(); } catch (e) { bad++; say('멈춤', String(e && e.stack || e)); shot('99-stop'); }
-writeFileSync('out/logcat.txt', sh('logcat -d -t 4000').split('\n').filter(l => /nagatda|AndroidRuntime|FATAL|chromium|ForegroundService|HealthConnect/i.test(l)).join('\n').slice(-400000));
+say('앱이 꺼진 까닭들', why());
+writeFileSync('out/logcat.txt', sh('logcat -d -t 20000').split('\n').filter(l => /nagatda|AndroidRuntime|FATAL|chromium|ForegroundService|HealthConnect/i.test(l)).join('\n').slice(-400000));
 is(!/FATAL EXCEPTION[\s\S]{0,400}nagatda/.test(sh('logcat -d -b crash')), '앱 충돌 없음'); writeFileSync('out/crash.txt', sh('logcat -d -b crash'));
 try { await release(); } catch (e) { bad++; say('멈춤2', String(e)); }
 say('틀림 ' + bad); say(readdirSync('out').join(' ')); process.exit(bad ? 1 : 0);
